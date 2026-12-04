@@ -1,0 +1,116 @@
+using FusionCoop.Core.Protocol;
+using FusionCoop.Core.Sync;
+
+namespace FusionCoop.Core.Tests;
+
+/// <summary>
+/// A tiny stand-in for the game: a 9x6 lawn, zombies and sun as entities.
+/// A plant can go on an empty cell, or fuse onto a cell when (cellType, card) is in <see cref="Fusions"/>.
+/// </summary>
+public sealed class FakeGameBridge : IGameBridge
+{
+    public const int Cols = 9, Rows = 6;
+    public readonly Dictionary<(int cell, int card), int> Fusions = new();
+    public readonly Dictionary<int, int> Costs = new();
+    public string GameVersion { get; set; } = "4.2";
+    public LevelInfo? CurrentLevel { get; private set; }
+    public int Sun { get; set; } = 1000;
+    public bool Ended, Won;
+    public readonly List<string> Log = new();
+
+    readonly int[,] _cell = new int[Cols, Rows];
+    readonly int[,] _cellHandle = new int[Cols, Rows];
+    readonly Dictionary<int, Ent> _ents = new();
+    int _nextHandle = 1;
+
+    public sealed class Ent { public EntityKind Kind; public float X, Y; public int Hp; public int Type; public int Col = -1, Row = -1; public int Value; }
+
+    public FakeGameBridge()
+    {
+        for (int c = 0; c < Cols; c++) for (int r = 0; r < Rows; r++) _cell[c, r] = -1;
+    }
+
+    public IReadOnlyDictionary<int, Ent> Entities => _ents;
+    public int CellType(int col, int row) => _cell[col, row];
+    public int CellHandle(int col, int row) => _cell[col, row] < 0 ? -1 : _cellHandle[col, row];
+
+    public bool IsCoopSupported(in LevelInfo level) => level.LevelType == 0;
+    public void EnterLevel(in LevelInfo level) { CurrentLevel = level; Log.Add($"enter {level.LevelNumber}"); }
+    public int CardCost(int cardId) => Costs.TryGetValue(cardId, out var c) ? c : 100;
+
+    public bool CanPlace(int cardId, int col, int row) =>
+        InGrid(col, row) && (_cell[col, row] < 0 || Fusions.ContainsKey((_cell[col, row], cardId)));
+
+    public int Place(int cardId, int col, int row)
+    {
+        if (!CanPlace(cardId, col, row)) return -1;
+        int type = _cell[col, row] < 0 ? cardId : Fusions[(_cell[col, row], cardId)];
+        if (_cell[col, row] >= 0) _ents.Remove(_cellHandle[col, row]); // fusion replaces the old plant
+        int h = _nextHandle++;
+        _ents[h] = new Ent { Kind = EntityKind.Plant, Type = type, Col = col, Row = row, X = col, Y = row, Hp = 300 };
+        _cell[col, row] = type;
+        _cellHandle[col, row] = h;
+        return h;
+    }
+
+    public bool Shovel(int col, int row)
+    {
+        if (!InGrid(col, row) || _cell[col, row] < 0) return false;
+        _ents.Remove(_cellHandle[col, row]);
+        _cell[col, row] = -1;
+        return true;
+    }
+
+    public int CollectSun(int handle)
+    {
+        if (!_ents.TryGetValue(handle, out var e) || e.Kind != EntityKind.Sun) return -1;
+        _ents.Remove(handle);
+        return e.Value;
+    }
+
+    public int SpawnZombie(int zombieType, int row, float x)
+    {
+        int h = _nextHandle++;
+        _ents[h] = new Ent { Kind = EntityKind.Zombie, Type = zombieType, Row = row, X = x, Y = row, Hp = 270 };
+        return h;
+    }
+
+    public int SpawnSun(float x, float y, int value)
+    {
+        int h = _nextHandle++;
+        _ents[h] = new Ent { Kind = EntityKind.Sun, X = x, Y = y, Value = value };
+        return h;
+    }
+
+    public void Kill(EntityKind kind, int handle)
+    {
+        if (!_ents.TryGetValue(handle, out var e) || e.Kind != kind) return;
+        if (kind == EntityKind.Plant && e.Col >= 0 && _cellHandle[e.Col, e.Row] == handle) _cell[e.Col, e.Row] = -1;
+        _ents.Remove(handle);
+    }
+
+    public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, int hp)> into)
+    {
+        into.Clear();
+        foreach (var (h, e) in _ents) into.Add((h, e.Kind, e.X, e.Y, e.Hp));
+    }
+
+    public void ApplyCorrection(int handle, float x, float y, int hp)
+    {
+        if (!_ents.TryGetValue(handle, out var e)) return;
+        e.X = x; e.Y = y; e.Hp = hp;
+    }
+
+    public IEnumerable<(int col, int row, int plantType)> PlantGrid()
+    {
+        for (int c = 0; c < Cols; c++)
+            for (int r = 0; r < Rows; r++)
+                if (_cell[c, r] >= 0) yield return (c, r, _cell[c, r]);
+    }
+
+    public int ZombieCount => _ents.Values.Count(e => e.Kind == EntityKind.Zombie);
+
+    public void EndLevel(bool won) { Ended = true; Won = won; CurrentLevel = null; }
+
+    static bool InGrid(int col, int row) => col >= 0 && col < Cols && row >= 0 && row < Rows;
+}

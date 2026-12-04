@@ -1,0 +1,38 @@
+using FusionCoop.Core.Protocol;
+
+namespace FusionCoop.Core.Sync;
+
+public readonly record struct LevelInfo(int LevelType, int LevelNumber, int Seed, float Speed, byte[] WaveBlob);
+
+/// <summary>
+/// Everything the co-op logic needs from the game. Implemented over 4.2's classes by the mod,
+/// and by a fake in tests. Called only on the game thread. Handles are local ints chosen by the bridge.
+/// Sun accounting belongs to the session: <see cref="Place"/> never charges sun and
+/// <see cref="CollectSun"/> never adds it; the caller does both through <see cref="Sun"/>.
+/// </summary>
+public interface IGameBridge
+{
+    string GameVersion { get; }
+    LevelInfo? CurrentLevel { get; }
+    bool IsCoopSupported(in LevelInfo level);
+    /// <summary>Joiner: open the level the host entered.</summary>
+    void EnterLevel(in LevelInfo level);
+    int Sun { get; set; }
+    int CardCost(int cardId);
+    /// <summary>True when the card can go on that cell now, including fusing onto the plant there.</summary>
+    bool CanPlace(int cardId, int col, int row);
+    /// <summary>Places (or fuses) without charging sun. Returns the new plant's handle, or -1.</summary>
+    int Place(int cardId, int col, int row);
+    bool Shovel(int col, int row);
+    /// <summary>Removes the sun without adding it. Returns its value, or -1 if it is already gone.</summary>
+    int CollectSun(int handle);
+    /// <summary>Joiner: create a zombie because the host said so.</summary>
+    int SpawnZombie(int zombieType, int row, float x);
+    int SpawnSun(float x, float y, int value);
+    void Kill(EntityKind kind, int handle);
+    void ReadEntities(List<(int handle, EntityKind kind, float x, float y, int hp)> into);
+    void ApplyCorrection(int handle, float x, float y, int hp);
+    IEnumerable<(int col, int row, int plantType)> PlantGrid();
+    int ZombieCount { get; }
+    void EndLevel(bool won);
+}
