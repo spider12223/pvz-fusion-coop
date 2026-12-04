@@ -16,6 +16,8 @@ public readonly record struct Inbound(byte ConnId, IMessage? Msg, NetEvent Event
 public sealed class Connection
 {
     public const int HeartbeatMs = 1000, TimeoutMs = 5000;
+    /// <summary>How often owners check for silent peers, so a drop is noticed within TimeoutMs + CheckMs.</summary>
+    public const int CheckMs = 250;
     const int MaxQueuedFrames = 1024; // a peer this far behind is stalled; drop it rather than grow memory
 
     public byte Id { get; }

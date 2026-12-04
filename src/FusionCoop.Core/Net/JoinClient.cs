@@ -52,10 +52,12 @@ public sealed class JoinClient : IDisposable
 
     void HeartbeatLoop()
     {
-        while (!_stop.Wait(Connection.HeartbeatMs))
+        long lastPing = 0;
+        while (!_stop.Wait(Connection.CheckMs))
         {
-            if (Environment.TickCount64 - _conn.LastHeardMs > Connection.TimeoutMs) _conn.Close();
-            else _conn.Send(new Ping());
+            long now = Environment.TickCount64;
+            if (now - _conn.LastHeardMs > Connection.TimeoutMs) _conn.Close();
+            else if (now - lastPing >= Connection.HeartbeatMs) { lastPing = now; _conn.Send(new Ping()); }
         }
     }
 

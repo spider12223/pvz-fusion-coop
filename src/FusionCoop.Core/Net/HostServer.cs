@@ -112,13 +112,16 @@ public sealed class HostServer : IDisposable
 
     void HeartbeatLoop()
     {
-        while (!_stop.Wait(Connection.HeartbeatMs))
+        long lastPing = 0;
+        while (!_stop.Wait(Connection.CheckMs))
         {
             long now = Environment.TickCount64;
+            bool ping = now - lastPing >= Connection.HeartbeatMs;
+            if (ping) lastPing = now;
             foreach (var c in _conns.Values)
             {
                 if (now - c.LastHeardMs > Connection.TimeoutMs) c.Close();
-                else c.Send(new Ping());
+                else if (ping) c.Send(new Ping());
             }
         }
     }
