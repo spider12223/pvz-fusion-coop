@@ -1,0 +1,263 @@
+using FusionCoop.Core.Net;
+using FusionCoop.Core.Protocol;
+using FusionCoop.Core.Session;
+
+namespace FusionCoop.Core.Sync;
+
+/// <summary>
+/// The host's side of a party. Runs on the game thread: call <see cref="Tick"/> every frame.
+/// Player actions (the host's own included) go through the <see cref="ActionArbiter"/>.
+/// Spawns, deaths and sun drops are found by diffing the lawn each tick, so the game needs no extra hooks for them.
+/// </summary>
+public sealed class HostSession
+{
+    public const double FingerprintEvery = 2.0;
+    public const string UnsupportedLevel = "Not in co-op yet. Leave the party (F9) to play this level alone.";
+
+    readonly IHostTransport _net;
+    readonly IGameBridge _g;
+    readonly string _modHash, _password;
+    readonly int[] _hostPlants;
+    readonly NetIds _ids = new();
+    readonly ActionArbiter _arbiter;
+    readonly SnapshotWriter _snaps = new();
+    readonly Dictionary<byte, byte> _connToPlayer = new();
+    readonly Dictionary<ushort, (EntityKind kind, int gen)> _alive = new();
+    readonly List<(int handle, EntityKind kind, float x, float y, int hp)> _read = new();
+    readonly List<ushort> _gone = new();
+    int _gen, _lastSun = int.MinValue;
+    double _lastFingerprint;
+
+    public HostSession(IHostTransport net, IGameBridge g, Lobby lobby, string modHash, string password, int[] hostPlants)
+    {
+        _net = net;
+        _g = g;
+        Lobby = lobby;
+        _modHash = modHash;
+        _password = password;
+        _hostPlants = hostPlants;
+        _arbiter = new ActionArbiter(g, new SunBank(g), _ids);
+    }
+
+    public Lobby Lobby { get; }
+    public bool InLevel { get; private set; }
+    /// <summary>Things worth showing the player.</summary>
+    public event Action<string>? Notice;
+    /// <summary>Diagnostics for the log file.</summary>
+    public event Action<string>? Log;
+
+    /// <summary>Call when the host's game enters a level. False (with a notice) when co-op can't play it.</summary>
+    public bool StartLevel(in LevelInfo lvl)
+    {
+        if (!_g.IsCoopSupported(lvl)) { Notice?.Invoke(UnsupportedLevel); return false; }
+        _ids.Clear();
+        _alive.Clear();
+        _snaps.Reset();
+        _lastSun = int.MinValue;
+        Lobby.ClearReady();
+        InLevel = true;
+        _net.Broadcast(new LevelEnter(lvl.LevelType, lvl.LevelNumber, lvl.Seed, lvl.Speed, lvl.WaveBlob));
+        _net.Broadcast(Lobby.ToMessage());
+        Log?.Invoke($"level {lvl.LevelType}-{lvl.LevelNumber} seed {lvl.Seed} speed {lvl.Speed}");
+        return true;
+    }
+
+    public void OnLevelEnd(bool won)
+    {
+        if (!InLevel) return;
+        InLevel = false;
+        _net.Broadcast(new LevelEnd(_arbiter.NextSeq(), won));
+    }
+
+    public void SetLocalReady(bool ready)
+    {
+        Lobby.SetReady(0, ready);
+        _net.Broadcast(Lobby.ToMessage());
+    }
+
+    /// <summary>Starts the battle for everyone when all are ready (or when forced). Returns whether it started.</summary>
+    public bool TryStartBattle(bool force)
+    {
+        if (!force && !Lobby.AllReady) return false;
+        Lobby.ClearReady();
+        _net.Broadcast(new ForceStart());
+        _net.Broadcast(Lobby.ToMessage());
+        return true;
+    }
+
+    // The host's own clicks. True = handled here; the game must not also do it natively.
+    public bool OnLocalPlace(int cardId, int col, int row)
+    {
+        if (!InLevel) return false;
+        Apply(_arbiter.Handle(new PlaceReq(0, cardId, (byte)col, (byte)row, 0)), null);
+        return true;
+    }
+
+    public bool OnLocalShovel(int col, int row)
+    {
+        if (!InLevel) return false;
+        Apply(_arbiter.Handle(new ShovelReq(0, (byte)col, (byte)row, 0)), null);
+        return true;
+    }
+
+    public bool OnLocalCollectSun(int handle)
+    {
+        if (!InLevel) return false;
+        if (!_ids.TryNetId(handle, out var id)) id = Register(handle, EntityKind.Sun, broadcast: false);
+        Apply(_arbiter.Handle(new CollectSunReq(0, id, 0)), null);
+        return true;
+    }
+
+    public void Tick(double now, float dt)
+    {
+        while (_net.TryReceive(out var e)) Handle(e);
+        if (!InLevel) return;
+
+        DiffLawn();
+        if (_g.Sun != _lastSun)
+        {
+            _lastSun = _g.Sun;
+            _net.Broadcast(new SunTotal(_arbiter.LastSeq, _lastSun));
+        }
+        if (_snaps.Next(now, _g, _ids) is { } snap)
+            _net.Broadcast(snap with { Seq = _arbiter.LastSeq });
+        if (now - _lastFingerprint >= FingerprintEvery)
+        {
+            _lastFingerprint = now;
+            _net.Broadcast(new Fingerprint(_arbiter.LastSeq, LawnFingerprint.Of(_g)));
+        }
+    }
+
+    void Handle(in Inbound e)
+    {
+        switch (e.Event)
+        {
+            case NetEvent.Connected:
+                Log?.Invoke($"connection {e.ConnId} opened");
+                return;
+            case NetEvent.Disconnected:
+                if (_connToPlayer.Remove(e.ConnId, out var gone))
+                {
+                    string name = Lobby.Players.FirstOrDefault(p => p.Id == gone)?.Name ?? $"Player {gone}";
+                    Lobby.Remove(gone);
+                    _net.Broadcast(Lobby.ToMessage());
+                    Notice?.Invoke($"{name} left.");
+                }
+                return;
+        }
+
+        if (e.Msg is Hello hello) { Welcome(e.ConnId, hello); return; }
+        if (!_connToPlayer.TryGetValue(e.ConnId, out var pid)) return; // nothing but Hello before Welcome
+
+        switch (e.Msg)
+        {
+            case Ready r:
+                Lobby.SetReady(pid, r.IsReady);
+                _net.Broadcast(Lobby.ToMessage());
+                break;
+            case PlaceReq r:
+                Answer(e.ConnId, InLevel ? _arbiter.Handle(r with { PlayerId = pid }) : new Rejected(r.ClientTag, _g.CardCost(r.CardId)));
+                break;
+            case ShovelReq r:
+                Answer(e.ConnId, InLevel ? _arbiter.Handle(r with { PlayerId = pid }) : new Rejected(r.ClientTag, 0));
+                break;
+            case CollectSunReq r:
+                Answer(e.ConnId, InLevel ? _arbiter.Handle(r with { PlayerId = pid }) : new Rejected(r.ClientTag, 0));
+                break;
+            case ResyncReq:
+                if (InLevel) { DiffLawn(); _net.Send(e.ConnId, BuildResync()); Log?.Invoke($"resync sent to player {pid}"); }
+                break;
+            case Leave:
+                _net.Kick(e.ConnId, "You left the party.");
+                break;
+        }
+    }
+
+    void Welcome(byte connId, in Hello h)
+    {
+        if (_connToPlayer.ContainsKey(connId)) return;
+        var reject = Handshake.Check(h, _modHash, _g.GameVersion, _password, InLevel);
+        if (reject == null && Lobby.Players.Count >= Codec.MaxPlayers) reject = new Reject("Party is full (6 players).");
+        if (reject is { } r) { _net.Kick(connId, r.Reason); Log?.Invoke($"refused {h.Name}: {r.Reason}"); return; }
+
+        var p = Lobby.Add(h.Name);
+        _connToPlayer[connId] = p.Id;
+        _net.Send(connId, new Welcome(p.Id, p.Color));
+        _net.Send(connId, new HostPlants(_hostPlants));
+        _net.Broadcast(Lobby.ToMessage());
+        Notice?.Invoke($"{p.Name} joined.");
+    }
+
+    void Answer(byte connId, IMessage result) => Apply(result, connId);
+
+    /// <summary>Applied goes to every joiner; Rejected only to the one who asked.</summary>
+    void Apply(IMessage result, byte? requester)
+    {
+        if (result is Applied a)
+        {
+            if (a.Kind == ActionKind.CollectSun) _alive.Remove(a.NetId);
+            _net.Broadcast(a);
+        }
+        else if (requester is { } c) _net.Send(c, result);
+    }
+
+    /// <summary>Finds new zombies and suns (announces them) and vanished entities (announces deaths).</summary>
+    void DiffLawn()
+    {
+        _g.ReadEntities(_read);
+        _gen++;
+        foreach (var (handle, kind, x, y, _) in _read)
+        {
+            if (_ids.TryNetId(handle, out var id)) { _alive[id] = (kind, _gen); continue; }
+            Register(handle, kind, broadcast: true, x, y);
+        }
+        _gone.Clear();
+        foreach (var (id, v) in _alive) if (v.gen != _gen) _gone.Add(id);
+        foreach (var id in _gone)
+        {
+            var kind = _alive[id].kind;
+            _alive.Remove(id);
+            _ids.Forget(id);
+            _net.Broadcast(new Died(_arbiter.NextSeq(), (byte)kind, id));
+        }
+    }
+
+    ushort Register(int handle, EntityKind kind, bool broadcast, float x = 0, float y = 0)
+    {
+        var id = _ids.Assign(handle);
+        _alive[id] = (kind, _gen);
+        if (!broadcast) return id;
+        var d = _g.Describe(handle);
+        switch (kind)
+        {
+            case EntityKind.Zombie:
+                _net.Broadcast(new ZombieSpawned(_arbiter.NextSeq(), id, d.type, (byte)Math.Max(0, d.row), Quant.Pack(x)));
+                break;
+            case EntityKind.Sun:
+                _net.Broadcast(new SunDropped(_arbiter.NextSeq(), id, Quant.Pack(x), Quant.Pack(y), d.type));
+                break;
+            default:
+                // A plant the game made by itself (not a player action). Joiners' games normally make it too;
+                // if not, the fingerprint catches it and a resync fixes it.
+                Log?.Invoke($"plant {d.type} appeared at {d.col},{d.row} without a player action");
+                break;
+        }
+        return id;
+    }
+
+    Resync BuildResync()
+    {
+        var plants = new List<PlantCell>();
+        var zombies = new List<ZombieCell>();
+        foreach (var (handle, kind, x, _, hp) in _read)
+        {
+            if (!_ids.TryNetId(handle, out var id)) continue;
+            var d = _g.Describe(handle);
+            if (kind == EntityKind.Plant && plants.Count < Codec.MaxResyncPlants)
+                plants.Add(new PlantCell(id, d.type, (byte)d.col, (byte)d.row, hp));
+            else if (kind == EntityKind.Zombie && zombies.Count < Codec.MaxResyncZombies)
+                zombies.Add(new ZombieCell(id, d.type, (byte)Math.Max(0, d.row), Quant.Pack(x), hp));
+        }
+        return new Resync(_arbiter.LastSeq, _g.Sun, plants.ToArray(), zombies.ToArray());
+    }
+}

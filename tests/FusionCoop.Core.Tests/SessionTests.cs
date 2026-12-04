@@ -1,0 +1,232 @@
+using FusionCoop.Core.Protocol;
+using FusionCoop.Core.Sync;
+using Xunit;
+
+namespace FusionCoop.Core.Tests;
+
+public class SessionTests
+{
+    static LoopbackHarness InLevel(int joiners = 2, double delayMs = 0, double jitterMs = 0, int seed = 1)
+    {
+        var h = new LoopbackHarness(joiners, delayMs, jitterMs, seed);
+        h.RunUntil(() => h.Lobby.Players.Count == joiners + 1, 3, "everyone in the lobby");
+        h.StartLevel();
+        h.RunUntil(() => h.JoinGames.All(g => g.CurrentLevel != null), 3, "joiners in the level");
+        return h;
+    }
+
+    [Fact]
+    public void Joiners_get_ids_colors_and_host_plants()
+    {
+        var h = new LoopbackHarness(2);
+        h.RunUntil(() => h.Joiners.All(j => j.PlayerId != 255), 2, "welcome");
+        Assert.Equal(new byte[] { 1, 2 }, h.Joiners.Select(j => j.PlayerId));
+        Assert.Equal(new[] { 1, 2, 3 }, h.Joiners[0].HostPlants);
+        h.RunUntil(() => h.Joiners.All(j => j.Players.Length == 3), 2, "lobby state");
+    }
+
+    [Fact]
+    public void Wrong_mod_version_is_kicked_with_reason()
+    {
+        var h = new LoopbackHarness(0);
+        h.AddJoiner("Old", modHash: "000000000000");
+        h.Run(0.5);
+        Assert.Contains(h.JoinNotices[0], n => n.StartsWith("Version mismatch:"));
+        Assert.Single(h.Lobby.Players);
+    }
+
+    [Fact]
+    public void Three_players_plant_and_lawns_match()
+    {
+        var h = InLevel();
+        h.HostGame.Sun = 2000; // 15 plants x 100 sun
+        h.Run(0.1);
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.True(h.Host.OnLocalPlace(1, i, 0));
+            Assert.True(h.Joiners[0].OnLocalPlace(1, i, 1));
+            Assert.True(h.Joiners[1].OnLocalPlace(1, i, 2));
+        }
+        h.Run(1);
+        Assert.True(h.AllMatch(), string.Join(", ", h.Fingerprints().Select(f => f.ToString("X"))));
+        Assert.Equal(15, h.HostGame.PlantGrid().Count());
+        Assert.Equal(2000 - 15 * 100, h.JoinGames[1].Sun);
+    }
+
+    [Fact]
+    public void Joiner_spawns_only_on_host_command()
+    {
+        var h = InLevel();
+        var j = h.Joiners[0];
+        h.JoinGames[0].SpawnGate = () => j.AllowLocalSpawn; // what the mod's spawn patch does
+        Assert.False(j.AllowLocalSpawn);
+        Assert.Equal(-1, h.JoinGames[0].SpawnZombie(5, 2, 9)); // the joiner's own game tries: blocked
+
+        h.HostGame.SpawnZombie(5, 2, 9); // the host's game spawns
+        h.Run(0.2);
+        Assert.Equal(1, h.JoinGames[0].ZombieCount);
+        Assert.Equal(1, h.JoinGames[1].ZombieCount);
+        Assert.Equal(5, h.JoinGames[0].Entities.Values.Single(e => e.Kind == EntityKind.Zombie).Type);
+    }
+
+    [Fact]
+    public void Host_deaths_and_sun_reach_joiners()
+    {
+        var h = InLevel();
+        int z = h.HostGame.SpawnZombie(5, 1, 9);
+        int sun = h.HostGame.SpawnSun(3, 3, 25);
+        h.Run(0.2);
+        Assert.Equal(1, h.JoinGames[0].Entities.Values.Count(e => e.Kind == EntityKind.Sun));
+
+        h.HostGame.Kill(EntityKind.Zombie, z);
+        Assert.True(h.Joiners[0].OnLocalCollectSun(h.JoinGames[0].Entities.Single(e => e.Value.Kind == EntityKind.Sun).Key));
+        h.Run(0.3);
+        Assert.Equal(0, h.JoinGames[1].ZombieCount);
+        Assert.Equal(1025, h.HostGame.Sun);
+        Assert.Equal(1025, h.JoinGames[1].Sun);
+        Assert.Equal(0, h.JoinGames[1].Entities.Values.Count(e => e.Kind == EntityKind.Sun));
+        Assert.True(h.AllMatch());
+        _ = sun;
+    }
+
+    public static IEnumerable<object[]> Seeds() => Enumerable.Range(1, 40).Select(s => new object[] { s });
+
+    [Theory, MemberData(nameof(Seeds))]
+    public void Lawns_converge_with_200ms_latency(int seed)
+    {
+        var h = InLevel(delayMs: 200, jitterMs: 50, seed: seed);
+        foreach (var g in h.JoinGames.Append(h.HostGame)) { g.Fusions[(1, 2)] = 12; g.Fusions[(2, 1)] = 21; g.Sun = 5000; }
+        var rng = new Random(seed);
+        bool everOut = false;
+        for (int a = 0; a < 30; a++)
+        {
+            int who = rng.Next(3), col = rng.Next(4), row = rng.Next(3); // small area: conflicts happen
+            int card = rng.Next(1, 3);
+            if (who == 0) h.Host.OnLocalPlace(card, col, row);
+            else h.Joiners[who - 1].OnLocalPlace(card, col, row);
+            if (a % 7 == 0) h.HostGame.SpawnZombie(3, row, 9);
+            if (a % 5 == 0) h.Host.OnLocalShovel(col, row);
+            for (int s = 0; s < 6; s++) { h.Step(); everOut |= h.Joiners.Any(j => j.OutOfSync); }
+        }
+        for (int s = 0; s < 120; s++) { h.Step(); everOut |= h.Joiners.Any(j => j.OutOfSync); } // 2 s
+        Assert.True(h.AllMatch(), string.Join(", ", h.Fingerprints().Select(f => f.ToString("X"))));
+        Assert.False(everOut, "a joiner went out of sync");
+    }
+
+    [Fact]
+    public void Joiner_drop_keeps_level_running_for_others()
+    {
+        var h = InLevel();
+        h.DropJoiner(1);
+        h.Run(0.2);
+        Assert.Equal(2, h.Lobby.Players.Count);
+        Assert.Contains(h.HostNotices, n => n.Contains("J2") && n.Contains("left"));
+        Assert.True(h.Host.InLevel);
+        h.Joiners[0].OnLocalPlace(1, 3, 3);
+        h.Host.OnLocalPlace(1, 4, 4);
+        h.Run(0.5);
+        Assert.Equal(LawnFingerprint.Of(h.HostGame), LawnFingerprint.Of(h.JoinGames[0]));
+    }
+
+    [Fact]
+    public void Host_drop_sends_joiners_to_menu_with_notice()
+    {
+        var h = InLevel();
+        h.DropHost();
+        h.Run(0.2);
+        foreach (var (j, i) in h.Joiners.Select((j, i) => (j, i)))
+        {
+            Assert.False(j.InLevel);
+            Assert.Contains("The host left. Back to the menu.", h.JoinNotices[i]);
+            Assert.True(h.JoinGames[i].BackToMenu);
+        }
+    }
+
+    [Fact]
+    public void Tampered_joiner_lawn_triggers_resync_and_recovers()
+    {
+        var h = InLevel();
+        h.Host.OnLocalPlace(1, 0, 0);
+        h.HostGame.SpawnZombie(4, 2, 7);
+        h.Run(0.5);
+        Assert.True(h.AllMatch());
+
+        h.JoinGames[0].Place(2, 5, 5);           // a plant only joiner 1 has
+        h.JoinGames[0].Sun += 75;                 // and sun only they have
+        bool sawOut = false;
+        h.RunUntil(() => { sawOut |= h.Joiners[0].OutOfSync; return sawOut && !h.Joiners[0].OutOfSync && h.AllMatch(); }, 6, "resync");
+        Assert.Equal(-1, h.JoinGames[0].CellType(5, 5));
+        Assert.Equal(1, h.JoinGames[0].ZombieCount);
+    }
+
+    [Fact]
+    public void Rejected_preview_is_removed_and_sun_refunded()
+    {
+        var h = InLevel(delayMs: 100);
+        h.Host.OnLocalPlace(1, 2, 2);            // host takes the cell first
+        h.Joiners[0].OnLocalPlace(1, 2, 2);      // joiner's preview on the same cell (host's plant not seen yet)
+        h.Run(0.5);
+        Assert.True(h.AllMatch());
+        Assert.Equal(900, h.JoinGames[0].Sun);
+    }
+
+    [Fact]
+    public void Shovel_racing_my_fusion_keeps_lawns_in_sync()
+    {
+        var h = InLevel(delayMs: 100);
+        foreach (var g in h.JoinGames.Append(h.HostGame)) g.Fusions[(1, 2)] = 12;
+        h.Host.OnLocalPlace(1, 0, 0);
+        h.Run(0.5);
+        h.Joiners[0].OnLocalPlace(2, 0, 0);   // joiner fuses onto the plant...
+        h.Host.OnLocalShovel(0, 0);           // ...while the host shovels it
+        bool everOut = false;
+        for (int s = 0; s < 240; s++) { h.Step(); everOut |= h.Joiners.Any(j => j.OutOfSync); }
+        Assert.True(h.AllMatch());
+        Assert.False(everOut, "a joiner went out of sync");
+        Assert.Equal(2, h.JoinGames[0].CellType(0, 0)); // host placed the card plain on the emptied cell
+    }
+
+    [Fact]
+    public void Battle_starts_when_all_ready()
+    {
+        var h = InLevel();
+        int started = 0;
+        foreach (var j in h.Joiners) j.BattleStarted += () => started++;
+        Assert.False(h.Host.TryStartBattle(force: false));
+        h.Host.SetLocalReady(true);
+        h.Joiners[0].SetReady(true);
+        h.Joiners[1].SetReady(true);
+        h.Run(0.2);
+        Assert.True(h.Host.TryStartBattle(force: false));
+        h.Run(0.2);
+        Assert.Equal(2, started);
+    }
+
+    [Fact]
+    public void Unsupported_level_is_refused_with_message()
+    {
+        var h = new LoopbackHarness(1);
+        h.Run(0.2);
+        Assert.False(h.Host.StartLevel(new LevelInfo(5, 1, 1, 1, Array.Empty<byte>())));
+        Assert.Contains("Not in co-op yet. Leave the party (F9) to play this level alone.", h.HostNotices);
+    }
+
+    [Fact]
+    public void Host_level_end_ends_it_for_joiners()
+    {
+        var h = InLevel();
+        h.Host.OnLevelEnd(won: true);
+        h.Run(0.2);
+        Assert.All(h.JoinGames, g => Assert.True(g.Ended && g.Won));
+        Assert.All(h.Joiners, j => Assert.False(j.InLevel));
+    }
+
+    [Fact]
+    public void Join_during_level_is_refused()
+    {
+        var h = InLevel(joiners: 1);
+        h.AddJoiner("Late");
+        h.Run(0.3);
+        Assert.Contains("A level is in progress. Join when the host is back in the menu.", h.JoinNotices[1]);
+    }
+}

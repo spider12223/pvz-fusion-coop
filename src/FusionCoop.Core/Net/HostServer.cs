@@ -7,7 +7,7 @@ using FusionCoop.Core.Protocol;
 namespace FusionCoop.Core.Net;
 
 /// <summary>TCP server for the host. Joiners get connection ids 1..maxJoiners (lowest free first).</summary>
-public sealed class HostServer : IDisposable
+public sealed class HostServer : IHostTransport, IDisposable
 {
     public const string FullReason = "Party is full (6 players).";
 

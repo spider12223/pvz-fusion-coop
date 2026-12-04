@@ -21,7 +21,8 @@ public interface IGameBridge
     int CardCost(int cardId);
     /// <summary>True when the card can go on that cell now, including fusing onto the plant there.</summary>
     bool CanPlace(int cardId, int col, int row);
-    /// <summary>Places (or fuses) without charging sun. Returns the new plant's handle, or -1.</summary>
+    /// <summary>Places (or fuses) without charging sun. Returns the new plant's handle, or -1.
+    /// On an empty cell any plant type id works, including fused types (used by resync).</summary>
     int Place(int cardId, int col, int row);
     bool Shovel(int col, int row);
     /// <summary>Removes the sun without adding it. Returns its value, or -1 if it is already gone.</summary>
@@ -34,5 +35,9 @@ public interface IGameBridge
     void ApplyCorrection(int handle, float x, float y, int hp);
     IEnumerable<(int col, int row, int plantType)> PlantGrid();
     int ZombieCount { get; }
+    /// <summary>Plant: (plantType, col, row). Zombie: (zombieType, -1, row). Sun: (value, -1, -1). Unknown: (-1, -1, -1).</summary>
+    (int type, int col, int row) Describe(int handle);
     void EndLevel(bool won);
+    /// <summary>Leave the level (if any) and go to the main menu.</summary>
+    void ReturnToMenu();
 }

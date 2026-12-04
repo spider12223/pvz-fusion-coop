@@ -11,7 +11,9 @@ public sealed class Smoother
 {
     public const float Duration = 0.2f, SnapDistance = 0.5f;
 
-    sealed class Fix { public float TargetX, TargetY, OffX, OffY, Left; public bool Measured; }
+    public const int KeepHp = int.MinValue;
+
+    sealed class Fix { public float TargetX, TargetY, OffX, OffY, Left; public int Hp = KeepHp; public bool Measured; }
 
     readonly Dictionary<int, Fix> _fixes = new();
     readonly Dictionary<int, (float x, float y, int hp)> _now = new();
@@ -20,10 +22,11 @@ public sealed class Smoother
 
     public int Pending => _fixes.Count;
 
-    public void Target(int handle, float x, float y)
+    /// <summary>Eases toward (x, y). A given <paramref name="hp"/> is applied right away.</summary>
+    public void Target(int handle, float x, float y, int hp = KeepHp)
     {
         if (!_fixes.TryGetValue(handle, out var f)) _fixes[handle] = f = new Fix();
-        f.TargetX = x; f.TargetY = y; f.Measured = false;
+        f.TargetX = x; f.TargetY = y; f.Hp = hp; f.Measured = false;
     }
 
     public void Tick(float dt, IGameBridge g)
@@ -37,6 +40,7 @@ public sealed class Smoother
         foreach (var (h, f) in _fixes)
         {
             if (!_now.TryGetValue(h, out var cur)) { _done.Add(h); continue; }
+            if (f.Hp != KeepHp) { cur.hp = f.Hp; f.Hp = KeepHp; }
             if (!f.Measured)
             {
                 f.OffX = f.TargetX - cur.x;

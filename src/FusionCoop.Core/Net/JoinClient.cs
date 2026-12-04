@@ -5,7 +5,7 @@ using FusionCoop.Core.Protocol;
 namespace FusionCoop.Core.Net;
 
 /// <summary>A joiner's connection to the host. Inbound events carry ConnId 0 (the host).</summary>
-public sealed class JoinClient : IDisposable
+public sealed class JoinClient : IJoinTransport, IDisposable
 {
     readonly Connection _conn;
     readonly ConcurrentQueue<Inbound> _inbox = new();

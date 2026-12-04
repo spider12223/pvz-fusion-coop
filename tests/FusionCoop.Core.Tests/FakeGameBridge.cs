@@ -15,7 +15,9 @@ public sealed class FakeGameBridge : IGameBridge
     public string GameVersion { get; set; } = "4.2";
     public LevelInfo? CurrentLevel { get; private set; }
     public int Sun { get; set; } = 1000;
-    public bool Ended, Won;
+    public bool Ended, Won, BackToMenu;
+    /// <summary>When set and false, the game's own spawns are blocked (what the mod's patch does on joiners).</summary>
+    public Func<bool>? SpawnGate;
     public readonly List<string> Log = new();
 
     readonly int[,] _cell = new int[Cols, Rows];
@@ -70,6 +72,7 @@ public sealed class FakeGameBridge : IGameBridge
 
     public int SpawnZombie(int zombieType, int row, float x)
     {
+        if (SpawnGate != null && !SpawnGate()) return -1;
         int h = _nextHandle++;
         _ents[h] = new Ent { Kind = EntityKind.Zombie, Type = zombieType, Row = row, X = x, Y = row, Hp = 270 };
         return h;
@@ -77,6 +80,7 @@ public sealed class FakeGameBridge : IGameBridge
 
     public int SpawnSun(float x, float y, int value)
     {
+        if (SpawnGate != null && !SpawnGate()) return -1;
         int h = _nextHandle++;
         _ents[h] = new Ent { Kind = EntityKind.Sun, X = x, Y = y, Value = value };
         return h;
@@ -111,6 +115,13 @@ public sealed class FakeGameBridge : IGameBridge
     public int ZombieCount => _ents.Values.Count(e => e.Kind == EntityKind.Zombie);
 
     public void EndLevel(bool won) { Ended = true; Won = won; CurrentLevel = null; }
+
+    public void ReturnToMenu() { BackToMenu = true; CurrentLevel = null; }
+
+    public (int type, int col, int row) Describe(int handle) =>
+        _ents.TryGetValue(handle, out var e)
+            ? (e.Kind == EntityKind.Sun ? e.Value : e.Type, e.Kind == EntityKind.Plant ? e.Col : -1, e.Kind == EntityKind.Sun ? -1 : e.Row)
+            : (-1, -1, -1);
 
     static bool InGrid(int col, int row) => col >= 0 && col < Cols && row >= 0 && row < Rows;
 }
