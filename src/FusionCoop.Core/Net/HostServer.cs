@@ -71,15 +71,24 @@ public sealed class HostServer : IHostTransport, IDisposable
         {
             TcpClient tcp;
             try { tcp = _listener!.AcceptTcpClient(); }
+            catch (SocketException) when (!_stop.IsSet) { Thread.Sleep(50); continue; } // e.g. a client reset before accept
             catch (Exception) { return; } // listener stopped
 
             byte id = FreeId();
             if (id == 0) { RefuseFull(tcp); continue; }
 
-            var conn = new Connection(id, tcp, OnInbound);
-            _conns[id] = conn;
-            _inbox.Enqueue(new Inbound(id, null, NetEvent.Connected));
-            conn.Start();
+            try
+            {
+                var conn = new Connection(id, tcp, OnInbound);
+                _conns[id] = conn;
+                _inbox.Enqueue(new Inbound(id, null, NetEvent.Connected));
+                conn.Start();
+            }
+            catch (Exception)
+            {
+                _conns.TryRemove(id, out _);
+                tcp.Close();
+            }
         }
     }
 

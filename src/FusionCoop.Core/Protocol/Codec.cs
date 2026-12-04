@@ -15,8 +15,9 @@ public static class Codec
     public const int MaxHostPlants = 2000;
 
     // String caps in UTF-16 chars; each char is at most 3 UTF-8 bytes.
-    const int HashChars = 16, VersionChars = 16, NameChars = 16, PasswordChars = 32, ReasonChars = 80;
-    static int Str(int chars) => 1 + chars * 3;
+    const int HashChars = 16, VersionChars = 16, NameChars = 16, PasswordChars = 32, ReasonChars = 255;
+    const int MaxStrBytes = 255; // u8 length prefix
+    static int Str(int chars) => 1 + Math.Min(chars * 3, MaxStrBytes);
     const int EntitySize = 2 + 1 + 2 + 2 + 4;
     const int PlantCellSize = 2 + 4 + 1 + 1 + 4;
     const int ZombieCellSize = 2 + 4 + 1 + 2 + 4;
@@ -151,6 +152,14 @@ public static class Codec
         return s[..n];
     }
 
+    /// <summary>Cuts whole chars off the end until the UTF-8 form fits in <paramref name="maxBytes"/>.</summary>
+    static string CutBytes(string s, int maxBytes)
+    {
+        while (Encoding.UTF8.GetByteCount(s) > maxBytes)
+            s = s[..(s.Length >= 2 && char.IsLowSurrogate(s[^1]) ? s.Length - 2 : s.Length - 1)];
+        return s;
+    }
+
     ref struct Writer
     {
         readonly Span<byte> _b;
@@ -167,7 +176,7 @@ public static class Codec
         public void Raw(ReadOnlySpan<byte> v) => v.CopyTo(Take(v.Length));
         public void Str(string s, int maxChars)
         {
-            s = Cut(s ?? "", maxChars);
+            s = CutBytes(Cut(s ?? "", maxChars), MaxStrBytes);
             int n = Encoding.UTF8.GetBytes(s, _b[(Pos + 1)..]);
             U8((byte)n);
             Pos += n;

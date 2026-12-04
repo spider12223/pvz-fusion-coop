@@ -11,6 +11,7 @@ namespace FusionCoop.Core.Sync;
 public sealed class JoinSession
 {
     public const string HostLeft = "The host left. Back to the menu.";
+    public const string NoAnswer = "Could not join: the host did not answer.";
     const double ResyncCooldown = 3.0;
 
     readonly IJoinTransport _net;
@@ -107,6 +108,13 @@ public sealed class JoinSession
 
     void Handle(IMessage m)
     {
+        _hostCommand = true; // everything below was ordered by the host
+        try { HandleHostMessage(m); }
+        finally { _hostCommand = false; }
+    }
+
+    void HandleHostMessage(IMessage m)
+    {
         switch (m)
         {
             case Welcome w: PlayerId = w.PlayerId; Color = w.Color; _welcomed = true; break;
@@ -119,13 +127,13 @@ public sealed class JoinSession
             case Rejected r: OnRejected(r); break;
             case SunTotal s: _hostSun = s.Sun; ShowSun(); break;
             case ZombieSpawned z:
-                if (InLevel) Bind(z.NetId, HostCommand(() => _g.SpawnZombie(z.ZombieType, z.Row, Quant.Unpack(z.X))));
+                if (InLevel) Bind(z.NetId, _g.SpawnZombie(z.ZombieType, z.Row, Quant.Unpack(z.X)));
                 break;
             case SunDropped s:
-                if (InLevel) Bind(s.NetId, HostCommand(() => _g.SpawnSun(Quant.Unpack(s.X), Quant.Unpack(s.Y), s.Value)));
+                if (InLevel) Bind(s.NetId, _g.SpawnSun(Quant.Unpack(s.X), Quant.Unpack(s.Y), s.Value));
                 break;
             case Died d:
-                if (_ids.TryHandle(d.NetId, out var dh)) HostCommand(() => { _g.Kill((EntityKind)d.EntityKind, dh); return 0; });
+                if (_ids.TryHandle(d.NetId, out var dh)) _g.Kill((EntityKind)d.EntityKind, dh);
                 _ids.Forget(d.NetId);
                 break;
             case Snapshot s:
@@ -136,8 +144,7 @@ public sealed class JoinSession
             case Resync r: ApplyResync(r); break;
             case LevelEnd l:
                 InLevel = false;
-                _hostCommand = true;
-                try { _g.EndLevel(l.Won); } finally { _hostCommand = false; }
+                _g.EndLevel(l.Won);
                 break;
         }
     }
@@ -227,7 +234,7 @@ public sealed class JoinSession
         foreach (var (h, kind, _, _, _) in _read)
         {
             if (kind == EntityKind.Sun) { if (_ids.TryNetId(h, out var sid)) keep.Bind(sid, h); continue; }
-            HostCommand(() => { _g.Kill(kind, h); return 0; });
+            _g.Kill(kind, h);
         }
         _ids.Clear();
         foreach (var (h, _, _, _, _) in _read) if (keep.TryNetId(h, out var sid)) _ids.Bind(sid, h);
@@ -243,7 +250,7 @@ public sealed class JoinSession
         }
         foreach (var z in r.Zombies)
         {
-            int h = HostCommand(() => _g.SpawnZombie(z.ZombieType, z.Row, Quant.Unpack(z.X)));
+            int h = _g.SpawnZombie(z.ZombieType, z.Row, Quant.Unpack(z.X));
             if (h < 0) continue;
             _ids.Bind(z.NetId, h);
             SetHp(h, z.Hp);
@@ -266,7 +273,7 @@ public sealed class JoinSession
         bool wasIn = InLevel;
         InLevel = false;
         Connected = false;
-        if (!_rejected && _welcomed) Notice?.Invoke(HostLeft);
+        if (!_rejected) Notice?.Invoke(_welcomed ? HostLeft : NoAnswer);
         if (wasIn) _g.ReturnToMenu();
     }
 
@@ -281,12 +288,5 @@ public sealed class JoinSession
     void Bind(ushort netId, int handle)
     {
         if (handle >= 0) _ids.Bind(netId, handle);
-    }
-
-    int HostCommand(Func<int> action)
-    {
-        _hostCommand = true;
-        try { return action(); }
-        finally { _hostCommand = false; }
     }
 }

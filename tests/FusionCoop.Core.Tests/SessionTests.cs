@@ -31,7 +31,7 @@ public class SessionTests
         var h = new LoopbackHarness(0);
         h.AddJoiner("Old", modHash: "000000000000");
         h.Run(0.5);
-        Assert.Contains(h.JoinNotices[0], n => n.StartsWith("Version mismatch:"));
+        Assert.Contains("Version mismatch: host has mod abcdef123456 on game 4.2, you have mod 000000000000 on game 4.2.", h.JoinNotices[0]);
         Assert.Single(h.Lobby.Players);
     }
 
@@ -58,7 +58,6 @@ public class SessionTests
     {
         var h = InLevel();
         var j = h.Joiners[0];
-        h.JoinGames[0].SpawnGate = () => j.AllowLocalSpawn; // what the mod's spawn patch does
         Assert.False(j.AllowLocalSpawn);
         Assert.Equal(-1, h.JoinGames[0].SpawnZombie(5, 2, 9)); // the joiner's own game tries: blocked
 
@@ -219,6 +218,40 @@ public class SessionTests
         h.Run(0.2);
         Assert.All(h.JoinGames, g => Assert.True(g.Ended && g.Won));
         Assert.All(h.Joiners, j => Assert.False(j.InLevel));
+    }
+
+    [Fact]
+    public void Joiner_dropped_before_welcome_is_told()
+    {
+        var h = new LoopbackHarness(0);
+        h.AddJoiner("Early");
+        h.DropJoiner(0); // the link dies before the host ever answers
+        h.Run(0.2);
+        Assert.Contains("Could not join: the host did not answer.", h.JoinNotices[0]);
+    }
+
+    [Fact]
+    public void Joiner_death_gate_lets_host_commands_through()
+    {
+        // The joiner's game blocks deaths it decides itself; removals the host orders must still happen.
+        var h = InLevel(delayMs: 100);
+        foreach (var g in h.JoinGames.Append(h.HostGame)) g.Fusions[(1, 2)] = 12;
+        h.HostGame.Sun = 100;
+        h.Run(0.3);
+        h.Host.OnLocalPlace(1, 0, 0);          // host spends all the sun...
+        h.Joiners[0].OnLocalPlace(1, 3, 3);    // ...while the joiner still sees 100 and previews: refused
+        h.Run(0.5);
+        Assert.Equal(-1, h.JoinGames[0].CellType(3, 3));
+        h.HostGame.Sun = 500;
+        h.Run(0.2);
+        h.Joiners[1].OnLocalPlace(2, 0, 0);    // a fusion the host applies: the old plant is replaced
+        h.Run(0.5);
+        Assert.Equal(12, h.JoinGames[0].CellType(0, 0));
+        h.Host.OnLocalShovel(0, 0);
+        h.Run(0.5);
+        Assert.Equal(-1, h.JoinGames[1].CellType(0, 0));
+        Assert.True(h.AllMatch());
+        Assert.All(h.Joiners, j => Assert.False(j.OutOfSync));
     }
 
     [Fact]

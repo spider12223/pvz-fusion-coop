@@ -148,3 +148,28 @@ public class TransportTests
         Assert.True(host.BytesOut(id) >= 2 + Codec.MaxSize(MessageType.SunTotal));
     }
 }
+
+public class AcceptResilienceTests
+{
+    [Fact]
+    public async Task Host_keeps_accepting_after_reset_connections()
+    {
+        using var host = new FusionCoop.Core.Net.HostServer(0);
+        host.Start();
+        // Clients that connect and reset straight away (as a timed-out connect can do).
+        for (int i = 0; i < 30; i++)
+        {
+            var s = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+            s.LingerState = new System.Net.Sockets.LingerOption(true, 0);
+            s.Connect("127.0.0.1", host.Port);
+            s.Close(); // RST
+        }
+        using var c = await FusionCoop.Core.Net.JoinClient.ConnectAsync("127.0.0.1", host.Port, TimeSpan.FromSeconds(5));
+        c.Send(new FusionCoop.Core.Protocol.Ready(1, true));
+        TransportTests.WaitFor(() =>
+        {
+            while (host.TryReceive(out var e)) if (e.Msg is FusionCoop.Core.Protocol.Ready) return "ok";
+            return null;
+        }, 3000, "the real joiner's message");
+    }
+}

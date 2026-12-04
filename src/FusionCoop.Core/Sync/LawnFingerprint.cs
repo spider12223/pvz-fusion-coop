@@ -9,7 +9,7 @@ public static class LawnFingerprint
     {
         ulong h = Offset;
         Mix(ref h, g.Sun);
-        foreach (var (col, row, type) in g.PlantGrid().OrderBy(p => p.col).ThenBy(p => p.row))
+        foreach (var (col, row, type) in g.PlantGrid().OrderBy(p => p.col).ThenBy(p => p.row).ThenBy(p => p.plantType))
         {
             Mix(ref h, col);
             Mix(ref h, row);

@@ -18,6 +18,9 @@ public sealed class FakeGameBridge : IGameBridge
     public bool Ended, Won, BackToMenu;
     /// <summary>When set and false, the game's own spawns are blocked (what the mod's patch does on joiners).</summary>
     public Func<bool>? SpawnGate;
+    /// <summary>When set and false, removing plants/zombies is blocked (what the mod's death patch does on joiners).</summary>
+    public Func<bool>? DeathGate;
+    bool DeathBlocked => DeathGate != null && !DeathGate();
     public readonly List<string> Log = new();
 
     readonly int[,] _cell = new int[Cols, Rows];
@@ -46,6 +49,7 @@ public sealed class FakeGameBridge : IGameBridge
     public int Place(int cardId, int col, int row)
     {
         if (!CanPlace(cardId, col, row)) return -1;
+        if (_cell[col, row] >= 0 && DeathBlocked) return -1; // fusing removes the old plant
         int type = _cell[col, row] < 0 ? cardId : Fusions[(_cell[col, row], cardId)];
         if (_cell[col, row] >= 0) _ents.Remove(_cellHandle[col, row]); // fusion replaces the old plant
         int h = _nextHandle++;
@@ -57,7 +61,7 @@ public sealed class FakeGameBridge : IGameBridge
 
     public bool Shovel(int col, int row)
     {
-        if (!InGrid(col, row) || _cell[col, row] < 0) return false;
+        if (!InGrid(col, row) || _cell[col, row] < 0 || DeathBlocked) return false;
         _ents.Remove(_cellHandle[col, row]);
         _cell[col, row] = -1;
         return true;
@@ -89,6 +93,7 @@ public sealed class FakeGameBridge : IGameBridge
     public void Kill(EntityKind kind, int handle)
     {
         if (!_ents.TryGetValue(handle, out var e) || e.Kind != kind) return;
+        if (kind != EntityKind.Sun && DeathBlocked) return;
         if (kind == EntityKind.Plant && e.Col >= 0 && _cellHandle[e.Col, e.Row] == handle) _cell[e.Col, e.Row] = -1;
         _ents.Remove(handle);
     }
