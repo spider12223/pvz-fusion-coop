@@ -1,0 +1,161 @@
+using System.Collections;
+using FusionCoop.Core.Protocol;
+using Xunit;
+
+namespace FusionCoop.Core.Tests;
+
+public class CodecTests
+{
+    static readonly string Long3Byte = new('玩', 200); // 3 UTF-8 bytes per char, longer than any cap
+
+    static EntityState Ent(ushort id) => new() { NetId = id, Kind = EntityKind.Zombie, X = 40000, Y = 1234, Hp = -5 };
+
+    // One ordinary sample per message type.
+    public static IEnumerable<object[]> Samples() => new IMessage[]
+    {
+        new Hello(1, "a1b2c3d4e5f6", "4.2", "Sam", "pw"),
+        new Welcome(2, 3),
+        new Reject("Wrong password."),
+        new Ping(),
+        new LobbyState(new[] { new LobbyPlayer(0, "Host", 0, true), new LobbyPlayer(1, "玩家", 1, false) }),
+        new Ready(1, true),
+        new ForceStart(),
+        new LevelEnter(0, 8, 195317984, 2f, new byte[] { 1, 2, 3 }),
+        new PlaceReq(1, 1042, 3, 4, 77),
+        new ShovelReq(2, 8, 0, 78),
+        new CollectSunReq(1, 900, 79),
+        new Applied(10, 1, 1, 501, 1042, 3, 4, 77),
+        new Rejected(77, 150),
+        new SunTotal(11, 9990),
+        new ZombieSpawned(12, 502, 33, 5, 61000),
+        new Died(13, (byte)EntityKind.Plant, 501),
+        new SunDropped(14, 903, 100, 200, 25),
+        new LevelEnd(15, true),
+        new Snapshot(16, new[] { Ent(1), Ent(2) }),
+        new Fingerprint(17, 0xDEADBEEFCAFEF00DUL),
+        new ResyncReq(9),
+        new Resync(18, 50, new[] { new PlantCell(1, 7, 2, 3, 300) }, new[] { new ZombieCell(2, 4, 1, 30000, 270) }),
+        new Cursor(3, 1000, 2000),
+        new Leave(4),
+        new HostPlants(new[] { 0, 1, 2, 1042 }),
+    }.Select(m => new object[] { m });
+
+    // The largest legal sample per message type.
+    public static IEnumerable<object[]> WorstCases() => new IMessage[]
+    {
+        new Hello(ushort.MaxValue, Long3Byte, Long3Byte, Long3Byte, Long3Byte),
+        new Welcome(255, 255),
+        new Reject(Long3Byte),
+        new Ping(),
+        new LobbyState(Enumerable.Range(0, Codec.MaxPlayers).Select(i => new LobbyPlayer((byte)i, Long3Byte, 5, true)).ToArray()),
+        new Ready(255, true),
+        new ForceStart(),
+        new LevelEnter(int.MaxValue, int.MaxValue, int.MinValue, 10f, new byte[Codec.MaxWaveBlob]),
+        new PlaceReq(255, int.MaxValue, 255, 255, uint.MaxValue),
+        new ShovelReq(255, 255, 255, uint.MaxValue),
+        new CollectSunReq(255, ushort.MaxValue, uint.MaxValue),
+        new Applied(uint.MaxValue, 255, 255, ushort.MaxValue, int.MinValue, 255, 255, uint.MaxValue),
+        new Rejected(uint.MaxValue, int.MaxValue),
+        new SunTotal(uint.MaxValue, int.MaxValue),
+        new ZombieSpawned(uint.MaxValue, ushort.MaxValue, int.MaxValue, 255, ushort.MaxValue),
+        new Died(uint.MaxValue, 255, ushort.MaxValue),
+        new SunDropped(uint.MaxValue, ushort.MaxValue, ushort.MaxValue, ushort.MaxValue, int.MaxValue),
+        new LevelEnd(uint.MaxValue, true),
+        new Snapshot(uint.MaxValue, Enumerable.Range(0, Codec.MaxSnapshotEntities).Select(i => Ent((ushort)i)).ToArray()),
+        new Fingerprint(uint.MaxValue, ulong.MaxValue),
+        new ResyncReq(uint.MaxValue),
+        new Resync(uint.MaxValue, int.MaxValue,
+            Enumerable.Range(0, Codec.MaxResyncPlants).Select(i => new PlantCell((ushort)i, int.MaxValue, 255, 255, int.MaxValue)).ToArray(),
+            Enumerable.Range(0, Codec.MaxResyncZombies).Select(i => new ZombieCell((ushort)i, int.MaxValue, 255, ushort.MaxValue, int.MaxValue)).ToArray()),
+        new Cursor(255, ushort.MaxValue, ushort.MaxValue),
+        new Leave(255),
+        new HostPlants(Enumerable.Range(0, Codec.MaxHostPlants).ToArray()),
+    }.Select(m => new object[] { m });
+
+    [Fact]
+    public void Samples_cover_every_message_type()
+    {
+        var covered = Samples().Select(s => ((IMessage)s[0]).Type).ToHashSet();
+        Assert.Equal(Enum.GetValues<MessageType>().ToHashSet(), covered);
+        var worst = WorstCases().Select(s => ((IMessage)s[0]).Type).ToHashSet();
+        Assert.Equal(Enum.GetValues<MessageType>().ToHashSet(), worst);
+    }
+
+    [Theory, MemberData(nameof(Samples))]
+    public void Every_message_round_trips(IMessage m)
+    {
+        var buf = new byte[Codec.MaxFrame];
+        int n = Codec.Encode(m, buf);
+        var back = Codec.Decode(buf.AsSpan(0, n));
+        AssertDeepEqual(m, back);
+    }
+
+    [Theory, MemberData(nameof(WorstCases))]
+    public void Encoded_size_never_exceeds_MaxSize(IMessage m)
+    {
+        var buf = new byte[64 * 1024];
+        int n = Codec.Encode(m, buf);
+        Assert.InRange(n, 1, Codec.MaxSize(m.Type));
+        Assert.True(Codec.MaxSize(m.Type) <= Codec.MaxFrame, $"{m.Type} MaxSize {Codec.MaxSize(m.Type)} > {Codec.MaxFrame}");
+    }
+
+    [Fact]
+    public void Name_is_cut_to_16_chars_utf8()
+    {
+        const string name = "لاعب_玩家_PlayerNameTooLong";
+        var buf = new byte[Codec.MaxFrame];
+        int n = Codec.Encode(new Hello(1, "h", "4.2", name, ""), buf);
+        var back = (Hello)Codec.Decode(buf.AsSpan(0, n));
+        Assert.Equal(name[..16], back.Name);
+    }
+
+    [Fact]
+    public void Quant_error_is_below_0_001()
+    {
+        for (float v = -32f; v <= 32f; v += 0.37f)
+            Assert.True(Math.Abs(Quant.Unpack(Quant.Pack(v)) - v) < 0.001f, $"v={v}");
+        Assert.Equal(-32f, Quant.Unpack(Quant.Pack(-1000f)));
+        Assert.Equal(32f, Quant.Unpack(Quant.Pack(1000f)));
+    }
+
+    [Fact]
+    public void Decode_of_truncated_frame_throws_FormatException()
+    {
+        var buf = new byte[Codec.MaxFrame];
+        int n = Codec.Encode(new Applied(1, 2, 3, 4, 5, 6, 7, 8), buf);
+        for (int cut = 0; cut < n; cut++)
+            Assert.Throws<FormatException>(() => Codec.Decode(buf.AsSpan(0, cut)));
+    }
+
+    [Fact]
+    public void Decode_of_unknown_type_throws_FormatException()
+    {
+        Assert.Throws<FormatException>(() => Codec.Decode(new byte[] { 0xEE }));
+    }
+
+    [Fact]
+    public void Decode_of_oversized_array_count_throws_FormatException()
+    {
+        // HostPlants with a declared count above the cap must not allocate a huge array.
+        var bad = new byte[] { (byte)MessageType.HostPlants, 0xFF, 0xFF };
+        Assert.Throws<FormatException>(() => Codec.Decode(bad));
+    }
+
+    static void AssertDeepEqual(object? expected, object? actual, string path = "msg")
+    {
+        if (expected is null || actual is null) { Assert.Equal(expected, actual); return; }
+        Assert.Equal(expected.GetType(), actual.GetType());
+        var t = expected.GetType();
+        if (t.IsPrimitive || t.IsEnum || expected is string) { Assert.True(Equals(expected, actual), $"{path}: {expected} != {actual}"); return; }
+        if (expected is IList el && actual is IList al)
+        {
+            Assert.True(el.Count == al.Count, $"{path}: length {el.Count} != {al.Count}");
+            for (int i = 0; i < el.Count; i++) AssertDeepEqual(el[i], al[i], $"{path}[{i}]");
+            return;
+        }
+        foreach (var p in t.GetProperties().Where(p => p.GetIndexParameters().Length == 0))
+            AssertDeepEqual(p.GetValue(expected), p.GetValue(actual), $"{path}.{p.Name}");
+        foreach (var f in t.GetFields().Where(f => !f.IsStatic))
+            AssertDeepEqual(f.GetValue(expected), f.GetValue(actual), $"{path}.{f.Name}");
+    }
+}

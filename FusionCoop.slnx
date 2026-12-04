@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FusionCoop.Core/FusionCoop.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FusionCoop.Core.Tests/FusionCoop.Core.Tests.csproj" />
+  </Folder>
+</Solution>

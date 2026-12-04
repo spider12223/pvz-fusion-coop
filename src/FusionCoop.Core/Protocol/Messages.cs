@@ -1,0 +1,51 @@
+namespace FusionCoop.Core.Protocol;
+
+public interface IMessage { MessageType Type { get; } }
+
+public enum EntityKind : byte { Plant = 1, Zombie = 2, Sun = 3 }
+
+/// <summary>One entity in a snapshot. X and Y are packed with <see cref="Quant"/>.</summary>
+public struct EntityState
+{
+    public ushort NetId;
+    public EntityKind Kind;
+    public ushort X, Y;
+    public int Hp;
+}
+
+/// <summary>Action kinds carried by <see cref="Applied.Kind"/>.</summary>
+public static class ActionKind
+{
+    public const byte Place = 1, Shovel = 2, CollectSun = 3;
+}
+
+public readonly record struct LobbyPlayer(byte Id, string Name, byte Color, bool Ready);
+public readonly record struct PlantCell(ushort NetId, int PlantType, byte Col, byte Row, int Hp);
+public readonly record struct ZombieCell(ushort NetId, int ZombieType, byte Row, ushort X, int Hp);
+
+public readonly record struct Hello(ushort Protocol, string ModHash, string GameVersion, string Name, string Password) : IMessage { public MessageType Type => MessageType.Hello; }
+public readonly record struct Welcome(byte PlayerId, byte Color) : IMessage { public MessageType Type => MessageType.Welcome; }
+public readonly record struct Reject(string Reason) : IMessage { public MessageType Type => MessageType.Reject; }
+public readonly record struct Ping() : IMessage { public MessageType Type => MessageType.Ping; }
+public readonly record struct LobbyState(LobbyPlayer[] Players) : IMessage { public MessageType Type => MessageType.LobbyState; }
+public readonly record struct Ready(byte PlayerId, bool IsReady) : IMessage { public MessageType Type => MessageType.Ready; }
+public readonly record struct ForceStart() : IMessage { public MessageType Type => MessageType.ForceStart; }
+public readonly record struct LevelEnter(int LevelType, int LevelNumber, int Seed, float Speed, byte[] WaveBlob) : IMessage { public MessageType Type => MessageType.LevelEnter; }
+public readonly record struct PlaceReq(byte PlayerId, int CardId, byte Col, byte Row, uint ClientTag) : IMessage { public MessageType Type => MessageType.PlaceReq; }
+public readonly record struct ShovelReq(byte PlayerId, byte Col, byte Row, uint ClientTag) : IMessage { public MessageType Type => MessageType.ShovelReq; }
+public readonly record struct CollectSunReq(byte PlayerId, ushort NetId, uint ClientTag) : IMessage { public MessageType Type => MessageType.CollectSunReq; }
+/// <summary>An action the host applied. A = card id for Place, sun value for CollectSun.</summary>
+public readonly record struct Applied(uint Seq, byte PlayerId, byte Kind, ushort NetId, int A, byte Col, byte Row, uint ClientTag) : IMessage { public MessageType Type => MessageType.Applied; }
+public readonly record struct Rejected(uint ClientTag, int Refund) : IMessage { public MessageType Type => MessageType.Rejected; }
+public readonly record struct SunTotal(uint Seq, int Sun) : IMessage { public MessageType Type => MessageType.SunTotal; }
+public readonly record struct ZombieSpawned(uint Seq, ushort NetId, int ZombieType, byte Row, ushort X) : IMessage { public MessageType Type => MessageType.ZombieSpawned; }
+public readonly record struct Died(uint Seq, byte EntityKind, ushort NetId) : IMessage { public MessageType Type => MessageType.Died; }
+public readonly record struct SunDropped(uint Seq, ushort NetId, ushort X, ushort Y, int Value) : IMessage { public MessageType Type => MessageType.SunDropped; }
+public readonly record struct LevelEnd(uint Seq, bool Won) : IMessage { public MessageType Type => MessageType.LevelEnd; }
+public readonly record struct Snapshot(uint Seq, EntityState[] Changed) : IMessage { public MessageType Type => MessageType.Snapshot; }
+public readonly record struct Fingerprint(uint Seq, ulong Hash) : IMessage { public MessageType Type => MessageType.Fingerprint; }
+public readonly record struct ResyncReq(uint LastSeq) : IMessage { public MessageType Type => MessageType.ResyncReq; }
+public readonly record struct Resync(uint Seq, int Sun, PlantCell[] Plants, ZombieCell[] Zombies) : IMessage { public MessageType Type => MessageType.Resync; }
+public readonly record struct Cursor(byte PlayerId, ushort X, ushort Y) : IMessage { public MessageType Type => MessageType.Cursor; }
+public readonly record struct Leave(byte PlayerId) : IMessage { public MessageType Type => MessageType.Leave; }
+public readonly record struct HostPlants(int[] PlantIds) : IMessage { public MessageType Type => MessageType.HostPlants; }
