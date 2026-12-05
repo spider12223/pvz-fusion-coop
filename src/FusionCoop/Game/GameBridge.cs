@@ -51,6 +51,26 @@ internal sealed class GameBridge : IGameBridge
         a.Play(anim.StateHash, 0, anim.NormalizedTime);
     }
 
+    public bool TryReadArmor(int handle, out int first, out int second)
+    {
+        first = second = 0;
+        if (!_zombies.TryGetValue(handle, out var z) || z == null) return false;
+        first = z.theFirstArmorHealth;
+        second = z.theSecondArmorHealth;
+        return true;
+    }
+
+    /// <summary>Joiner: the host's armor damage, replayed through the zombie's own armor methods so it cracks and falls the same.</summary>
+    public void ApplyArmor(int handle, int first, int second)
+    {
+        if (!_zombies.TryGetValue(handle, out var z) || z == null) return;
+        int f = z.theFirstArmorHealth, s = z.theSecondArmorHealth;
+        if (first < f) Safe("armor 1", () => z.FirstArmorTakeDamage(f - first), 0);
+        if (second < s) Safe("armor 2", () => z.SecondArmorTakeDamage(s - second), 0);
+        if (z.theFirstArmorHealth != first) z.theFirstArmorHealth = first;
+        if (z.theSecondArmorHealth != second) z.theSecondArmorHealth = second;
+    }
+
     public bool TryReadAnim(int handle, out AnimInfo anim)
     {
         anim = default;
@@ -374,10 +394,18 @@ internal sealed class GameBridge : IGameBridge
         {
             var pos = z.transform.position;
             z.transform.position = new Vector3(x, y, pos.z);
-            z.theHealth = hp;
+            long mine = z.theHealth;
+            // the host's damage, replayed the game's way so arms and heads drop the same
+            if (hp < mine && hp > 0) Safe("body damage", () => { z.BodyTakeDamage((int)Math.Min(mine - hp, int.MaxValue)); return 0; }, 0);
+            if (z.theHealth != hp) z.theHealth = hp;
         }
         else if (_plants.TryGetValue(handle, out var p) && p != null)
-            p.thePlantHealth = (int)Math.Clamp(hp, int.MinValue, int.MaxValue); // plants don't move
+        {
+            int target = (int)Math.Clamp(hp, int.MinValue, int.MaxValue); // plants don't move
+            if (p.thePlantHealth == target) return;
+            p.thePlantHealth = target;
+            Safe("plant sprite", () => { p.ReplaceSprite(); return 0; }, 0); // Wall-nut cracks and the like follow the health
+        }
         else if (_suns.TryGetValue(handle, out var s) && s != null)
         {
             var pos = s.transform.position;

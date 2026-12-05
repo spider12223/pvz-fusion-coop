@@ -170,6 +170,11 @@ public sealed class JoinSession
                     Bind(s.NetId, Spawn(() => _g.SpawnSun(dropped)), null);
                 }
                 break;
+            case ArmorUpdate au:
+                if (!InLevel) break;
+                foreach (var a in au.Entries)
+                    if (_ids.TryHandle(a.NetId, out var armorHandle)) _g.ApplyArmor(armorHandle, a.First, a.Second);
+                break;
             case SpeedChange sc:
                 if (InLevel && sc.Speed > 0) _g.SetSpeed(sc.Speed);
                 break;

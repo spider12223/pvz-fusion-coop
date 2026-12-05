@@ -354,6 +354,24 @@ public class SessionTests
     }
 
     [Fact]
+    public void Zombie_armor_follows_the_host_and_only_changes_are_sent()
+    {
+        var h = InLevel();
+        int door = h.HostGame.SpawnZombie(8, 1, 8);
+        h.HostGame.Armor[door] = (0, 1100);                 // a Screen Door Zombie's door
+        h.Run(0.2);
+        var jg = h.JoinGames[0];
+        int copy = jg.Entities.Single(e => e.Value.Kind == EntityKind.Zombie).Key;
+        Assert.Equal((0, 1100), jg.Armor[copy]);
+        int sentBefore = jg.ArmorApplied.Count;
+        h.Run(0.3);
+        Assert.Equal(sentBefore, jg.ArmorApplied.Count);     // nothing changed: nothing resent
+        h.HostGame.Armor[door] = (0, 640);                   // peas weakened the door on the host
+        h.Run(0.2);
+        Assert.All(h.JoinGames, g => Assert.Equal((0, 640), g.Armor[g.Entities.Single(e => e.Value.Kind == EntityKind.Zombie).Key]));
+    }
+
+    [Fact]
     public void Smoother_reports_how_fast_it_moves_things()
     {
         var g = new FakeGameBridge();

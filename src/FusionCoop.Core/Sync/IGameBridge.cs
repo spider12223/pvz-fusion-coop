@@ -63,6 +63,10 @@ public interface IGameBridge
     bool TryReadAnim(int handle, out AnimInfo anim);
     /// <summary>Joiner: play the host's animation state, from the host's point in it, at the host's speed.</summary>
     void ApplyAnim(int handle, in AnimInfo anim);
+    /// <summary>A zombie's armor health left: first = helmet/cone/bucket, second = door/newspaper. False if not a zombie.</summary>
+    bool TryReadArmor(int handle, out int first, out int second);
+    /// <summary>Joiner: bring a zombie's armor to the host's values the game's own way (damage replayed, so it cracks and falls the same).</summary>
+    void ApplyArmor(int handle, int first, int second);
     void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into);
     void ApplyCorrection(int handle, float x, float y, long hp);
     IEnumerable<(int col, int row, int plantType)> PlantGrid();

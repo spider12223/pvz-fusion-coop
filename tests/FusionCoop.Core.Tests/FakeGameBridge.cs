@@ -21,6 +21,15 @@ public sealed class FakeGameBridge : IGameBridge
     public readonly Dictionary<int, AnimInfo> Anims = new();
     public bool TryReadAnim(int handle, out AnimInfo anim) => Anims.TryGetValue(handle, out anim);
     public readonly List<(int handle, AnimInfo anim)> AnimApplied = new();
+    /// <summary>Zombie armor: (first: helmet/cone/bucket, second: door/newspaper).</summary>
+    public readonly Dictionary<int, (int first, int second)> Armor = new();
+    public readonly List<(int handle, int first, int second)> ArmorApplied = new();
+    public bool TryReadArmor(int handle, out int first, out int second)
+    {
+        (first, second) = Armor.TryGetValue(handle, out var a) ? a : (0, 0);
+        return _ents.TryGetValue(handle, out var e) && e.Kind == EntityKind.Zombie;
+    }
+    public void ApplyArmor(int handle, int first, int second) { Armor[handle] = (first, second); ArmorApplied.Add((handle, first, second)); }
     public void ApplyAnim(int handle, in AnimInfo anim) { Anims[handle] = anim; AnimApplied.Add((handle, anim)); }
     public void SetSpeed(float speed) => Speed = speed;
     /// <summary>When set and false, the game's own spawns are blocked (what the mod's patch does on joiners).</summary>

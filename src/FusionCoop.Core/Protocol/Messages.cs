@@ -63,4 +63,8 @@ public readonly record struct SpeedChange(uint Seq, float Speed) : IMessage { pu
 /// <summary>Dev builds: what one entity's animator plays on the host. Phase = fraction of the clip's cycle in 1/65535.</summary>
 public readonly record struct AnimEntry(ushort NetId, int StateHash, ushort Phase, ushort SpeedX100);
 public readonly record struct AnimSnapshot(uint Seq, AnimEntry[] Entries) : IMessage { public MessageType Type => MessageType.AnimSnapshot; }
+/// <summary>A zombie's armor on the host: First = helmet/cone/bucket, Second = door/newspaper (health left).</summary>
+public readonly record struct ArmorEntry(ushort NetId, int First, int Second);
+/// <summary>Armor that changed on the host since the last update; joiners replay the damage so the armor looks the same.</summary>
+public readonly record struct ArmorUpdate(uint Seq, ArmorEntry[] Entries) : IMessage { public MessageType Type => MessageType.ArmorUpdate; }
 public readonly record struct PlantSpawned(uint Seq, ushort NetId, int PlantType, byte Col, byte Row) : IMessage { public MessageType Type => MessageType.PlantSpawned; }

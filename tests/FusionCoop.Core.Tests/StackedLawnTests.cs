@@ -31,6 +31,8 @@ public class StackedLawnTests
         public void SetSpeed(float speed) { }
         public bool TryReadAnim(int handle, out AnimInfo anim) { anim = default; return false; }
         public void ApplyAnim(int handle, in AnimInfo anim) { }
+        public bool TryReadArmor(int handle, out int first, out int second) { first = second = 0; return false; }
+        public void ApplyArmor(int handle, int first, int second) { }
         public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into) => into.Clear();
         public void ApplyCorrection(int handle, float x, float y, long hp) { }
         public int SpawnPlant(int plantType, int col, int row) => -1;

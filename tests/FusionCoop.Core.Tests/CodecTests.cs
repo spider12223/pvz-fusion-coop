@@ -43,6 +43,7 @@ public class CodecTests
         new EntityAction(21, 601, 12),
         new SpeedChange(22, 3f),
         new AnimSnapshot(23, new[] { new AnimEntry(5, -123456, 16384, 100), new AnimEntry(6, 99, 0, 300) }),
+        new ArmorUpdate(24, new[] { new ArmorEntry(5, 1100, 0), new ArmorEntry(6, 0, 370) }),
     }.Select(m => new object[] { m });
 
     // The largest legal sample per message type.
@@ -80,6 +81,7 @@ public class CodecTests
         new EntityAction(uint.MaxValue, ushort.MaxValue, ushort.MaxValue),
         new SpeedChange(uint.MaxValue, float.MaxValue),
         new AnimSnapshot(uint.MaxValue, Enumerable.Range(0, Codec.MaxAnimEntries).Select(i => new AnimEntry((ushort)i, int.MinValue, ushort.MaxValue, ushort.MaxValue)).ToArray()),
+        new ArmorUpdate(uint.MaxValue, Enumerable.Range(0, Codec.MaxArmorEntries).Select(i => new ArmorEntry((ushort)i, int.MinValue, int.MaxValue)).ToArray()),
     }.Select(m => new object[] { m });
 
     [Fact]

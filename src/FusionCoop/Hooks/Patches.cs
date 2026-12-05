@@ -255,6 +255,22 @@ internal static class AshPatch
     }
 }
 
+/// <summary>
+/// On a joiner, hits don't change health: zombie and plant health (armor too) come from the host and the host's
+/// damage is replayed through the game's own damage methods (GameBridge.ApplyCorrection / ApplyArmor).
+/// </summary>
+[HarmonyPatch]
+internal static class NoLocalDamagePatch
+{
+    static System.Collections.Generic.IEnumerable<MethodBase> TargetMethods()
+    {
+        yield return AccessTools.DeclaredMethod(typeof(Zombie), nameof(Zombie.TakeDamage));
+        yield return AccessTools.DeclaredMethod(typeof(Plant), nameof(Plant.TakeDamage));
+    }
+
+    static bool Prefix() => !Party.JoinerInLevel;
+}
+
 /// <summary>On a joiner, local damage never kills: the zombie keeps at least 1 health until the host's copy dies.</summary>
 [HarmonyPatch(typeof(Zombie), nameof(Zombie.ApplyDamage))]
 internal static class DamagePatch

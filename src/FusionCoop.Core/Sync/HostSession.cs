@@ -49,7 +49,8 @@ public sealed class HostSession
     /// (each game starts a walk cycle at its own point otherwise).
     /// </summary>
     public bool SendAnimations { get; set; } = true;
-    double _lastAnim;
+    double _lastAnim, _lastArmor;
+    readonly Dictionary<ushort, (int first, int second)> _armorSent = new();
     public bool InLevel { get; private set; }
     /// <summary>Things worth showing the player.</summary>
     public event Action<string>? Notice;
@@ -62,6 +63,7 @@ public sealed class HostSession
         if (!_g.IsCoopSupported(lvl)) { Notice?.Invoke(UnsupportedLevel); return false; }
         _ids.Clear();
         _alive.Clear();
+        _armorSent.Clear();
         _snaps.Reset();
         _lastSun = int.MinValue;
         Lobby.ClearReady();
@@ -152,6 +154,7 @@ public sealed class HostSession
             _net.Broadcast(new SunTotal(_arbiter.LastSeq, _lastSun));
         }
         if (SendAnimations && now - _lastAnim >= 0.25) { _lastAnim = now; SendAnimSnapshot(); }
+        if (now - _lastArmor >= 0.05) { _lastArmor = now; SendArmorChanges(); }
         if (_snaps.Next(now, _g, _ids) is { } snap)
             _net.Broadcast(snap with { Seq = _arbiter.LastSeq });
         if (now - _lastFingerprint >= FingerprintEvery)
@@ -251,6 +254,7 @@ public sealed class HostSession
             var kind = _alive[id].kind;
             int how = _ids.TryHandle(id, out var gh) ? _g.HowDied(gh) : 0;
             _alive.Remove(id);
+            _armorSent.Remove(id);
             _ids.Forget(id);
             _net.Broadcast(new Died(_arbiter.NextSeq(), (byte)kind, id, how));
         }
@@ -286,6 +290,21 @@ public sealed class HostSession
                 break;
         }
         return id;
+    }
+
+    /// <summary>Armor that changed since it was last sent (new zombies included), 20 times a second at most.</summary>
+    void SendArmorChanges()
+    {
+        List<ArmorEntry>? changed = null;
+        foreach (var (handle, kind, _, _, _) in _read)
+        {
+            if (kind != EntityKind.Zombie || !_ids.TryNetId(handle, out var id) || !_g.TryReadArmor(handle, out int f, out int s)) continue;
+            if (_armorSent.TryGetValue(id, out var sent) && sent == (f, s)) continue;
+            _armorSent[id] = (f, s);
+            (changed ??= new()).Add(new ArmorEntry(id, f, s));
+            if (changed.Count >= Codec.MaxArmorEntries) break;
+        }
+        if (changed != null) _net.Broadcast(new ArmorUpdate(_arbiter.LastSeq, changed.ToArray()));
     }
 
     void SendAnimSnapshot()
