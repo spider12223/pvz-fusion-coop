@@ -10,6 +10,7 @@ using FusionCoop.Core.Session;
 using FusionCoop.Core.Sync;
 using FusionCoop.Game;
 using FusionCoop.Hooks;
+using Il2Cpp;
 using MelonLoader;
 using UnityEngine;
 
@@ -26,16 +27,23 @@ public sealed class Mod : MelonMod
     public static string? Broken { get; private set; }
     public static HostSession? Host { get; private set; }
     public static JoinSession? Join { get; private set; }
+    internal static readonly GameBridge Bridge = new();
+    static Mod? _i;
 
-    readonly GameBridge _bridge = new();
+    readonly GameBridge _bridge = Bridge;
+    internal static Mod? Instance => _i;
+    StartGameBtn? _rockBtn;
+    bool _rockBypass;
+    double _lastRock = -10;
     HostServer? _server;
     JoinClient? _client;
     Task<JoinClient>? _connecting;
-    bool _hadRunInBackground, _autoStarted;
+    bool _hadRunInBackground, _autoStarted, _wasOut;
     double _lastBeat;
 
     public override void OnInitializeMelon()
     {
+        _i = this;
         Prefs.Init();
         Log.Init(Prefs.LogLevel.Value);
         ModHash = HashOf(typeof(Mod).Assembly.Location);
@@ -64,6 +72,8 @@ public sealed class Mod : MelonMod
         }
 
         FinishConnecting();
+        if (_rockBtn != null && Host is { InLevel: true } waiting && waiting.Lobby.AllReady && waiting.TryStartBattle(force: false)) PressLetsRock();
+        TestDriver.Tick();
         double now = Time.realtimeSinceStartupAsDouble;
         if (now - _lastBeat >= 2) { _lastBeat = now; Log.Debug($"beat frame={Time.frameCount} focused={Application.isFocused} runInBackground={Application.runInBackground}"); }
         float dt = Time.unscaledDeltaTime;
@@ -73,10 +83,63 @@ public sealed class Mod : MelonMod
             Join?.Tick(now, dt);
         }
         catch (Exception e) { Log.Error($"session tick failed: {e}"); }
+        if (Join is { OutOfSync: true } && !_wasOut) Log.Info($"out of sync; my zombies: {Bridge.DumpZombies()}");
+        _wasOut = Join?.OutOfSync ?? false;
         if (Join is { Connected: false }) Leave(null);
     }
 
+    public override void OnLateUpdate()
+    {
+        // everyone keeps the level's speed (pause still sets 0)
+        if (Party.InLevel && Time.timeScale > 0f && Math.Abs(Time.timeScale - Bridge.LevelSpeed) > 0.001f) Time.timeScale = Bridge.LevelSpeed;
+    }
+
     public override void OnApplicationQuit() => Leave(null);
+
+    /// <summary>EnterGame postfix: the host's game just built a level board.</summary>
+    internal static void OnHostEnteredLevel()
+    {
+        if (Host == null || Bridge.CurrentLevel is not { } lvl) return;
+        Bridge.ResetHandles();
+        Bridge.LevelSpeed = lvl.Speed;
+        if (!Host.StartLevel(lvl)) Bridge.ReturnToMenu();
+    }
+
+    /// <summary>Let's Rock waits until everyone pressed it; the host can press twice within 3 s to start anyway.</summary>
+    internal static bool OnLetsRock(StartGameBtn btn)
+    {
+        var m = _i;
+        if (m == null || m._rockBypass) return true;
+        double now = Time.realtimeSinceStartupAsDouble;
+        if (Host is { InLevel: true } h)
+        {
+            bool force = now - m._lastRock < 3;
+            m._lastRock = now;
+            if (h.TryStartBattle(force)) { m._rockBtn = null; return true; }
+            h.SetLocalReady(true);
+            m._rockBtn = btn;
+            Notice("Waiting for everyone to press Let's Rock. Press it again to start anyway.");
+            return false;
+        }
+        if (Join is { InLevel: true } j)
+        {
+            m._rockBtn = btn;
+            j.SetReady(true);
+            Notice("Ready. Waiting for the host to start.");
+            return false;
+        }
+        return true;
+    }
+
+    internal void PressLetsRock()
+    {
+        var btn = _rockBtn ?? UnityEngine.Object.FindObjectOfType<StartGameBtn>();
+        _rockBtn = null;
+        if (btn == null) return;
+        _rockBypass = true;
+        try { btn.OnMouseUp(); }
+        finally { _rockBypass = false; }
+    }
 
     public void StartHost()
     {
@@ -120,6 +183,7 @@ public sealed class Mod : MelonMod
             Join = new JoinSession(_client, _bridge, new Hello(Handshake.Protocol, ModHash, _bridge.GameVersion, Prefs.Name.Value, Prefs.Password.Value));
             Join.Notice += Notice;
             Join.Log += Log.Debug;
+            Join.BattleStarted += PressLetsRock;
             RunInBackground(true);
         }
         catch (Exception e)
@@ -163,7 +227,7 @@ public sealed class Mod : MelonMod
         Log.Info(path == null ? "no save folder to back up" : $"saves backed up to {path}");
     }
 
-    static void Notice(string m) => Log.Info($"[notice] {m}"); // shortcut: log only until the panel shows notices (Task 11)
+    internal static void Notice(string m) => Log.Info($"[notice] {m}"); // shortcut: log only until the panel shows notices (Task 11)
 
     static string HashOf(string path)
     {

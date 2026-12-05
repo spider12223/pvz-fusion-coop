@@ -1,0 +1,71 @@
+using System;
+using FusionCoop.Core.Sync;
+using FusionCoop.Hooks;
+using Il2Cpp;
+using UnityEngine;
+
+namespace FusionCoop;
+
+/// <summary>
+/// Test-only script, enabled by the hidden AutoTest preference ("host" or "join"). Plays Adventure level 8
+/// with two copies on one PC and logs both lawns so they can be compared. Does nothing for players.
+/// </summary>
+internal static class TestDriver
+{
+    static int _step, _placed;
+    static double _at, _lastLog;
+
+    public static void Tick()
+    {
+        string role = Prefs.AutoTest.Value;
+        if (role != "host" && role != "join") return;
+        double now = Time.realtimeSinceStartupAsDouble;
+        try
+        {
+            if (role == "host") Host(now); else Join(now);
+            if (Party.InLevel && now - _lastLog >= 5)
+            {
+                _lastLog = now;
+                var b = Mod.Bridge;
+                Log.Info($"[test] {role} t={now:F0} plants={Count(b.PlantGrid())} zombies={b.ZombieCount} sun={b.Sun} fp={LawnFingerprint.Of(b):X16} outOfSync={Mod.Join?.OutOfSync} speed={Time.timeScale}");
+                Log.Info($"[test] {role} zombies: {b.DumpZombies()}");
+            }
+        }
+        catch (Exception e) { Log.Error($"[test] {e}"); _step = 99; }
+    }
+
+    static void Host(double now)
+    {
+        var h = Mod.Host;
+        switch (_step)
+        {
+            case 0 when h != null && h.Lobby.Players.Count >= 2: _at = now + 2; _step = 1; break;
+            case 1 when now >= _at: Log.Info("[test] host enters 0-8"); UIMgr.EnterGame(LevelType.Advanture, 8, -1, null); _at = now + 6; _step = 2; break;
+            case 2 when now >= _at && h is { InLevel: true }:
+                Log.Info("[test] host starts the battle");
+                h.TryStartBattle(force: true);
+                Mod.Instance?.PressLetsRock();
+                _at = now + 2; _step = 3; break;
+            case 3 when now >= _at && Board.Instance != null: Board.Instance.theSun = 5000; _at = now + 3; _step = 4; break;
+            case 4 when now >= _at && _placed < 5:
+                CreatePlant.Instance.SetPlant(1, _placed, PlantType.Peashooter, null, default, true, true, null, null);
+                Log.Info($"[test] host planted at 1,{_placed}");
+                _placed++; _at = now + 3; break;
+        }
+    }
+
+    static void Join(double now)
+    {
+        var j = Mod.Join;
+        switch (_step)
+        {
+            case 0 when j is { InLevel: true }: _at = now + 12; _step = 1; break;
+            case 1 when now >= _at && _placed < 5:
+                j!.OnLocalPlace((int)PlantType.Peashooter, 3, _placed);
+                Log.Info($"[test] joiner asked for 3,{_placed}");
+                _placed++; _at = now + 4; break;
+        }
+    }
+
+    static int Count<T>(System.Collections.Generic.IEnumerable<T> e) { int n = 0; foreach (var _ in e) n++; return n; }
+}

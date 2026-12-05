@@ -1,20 +1,86 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FusionCoop.Core.Protocol;
 using FusionCoop.Core.Sync;
 using Il2Cpp;
+using Il2CppPlaceRule;
 using UnityEngine;
 
 namespace FusionCoop.Game;
 
 /// <summary>
-/// IGameBridge over PvZ Fusion's classes. Task 9 ships only what the menu needs (version, sun);
-/// the in-level members are Task 10 and throw until then.
+/// IGameBridge over PvZ Fusion 4.1 (members from docs/notes/4.1-survey.md). Game thread only.
+/// Handles are small non-negative numbers the bridge hands out per level (Unity's own instance ids are
+/// negative for objects made during play, and the session treats a negative handle as "failed").
 /// </summary>
 internal sealed class GameBridge : IGameBridge
 {
+    /// <summary>Sun coin types (NormalSun, BigSun, SmallSun, LittleSun, BlueSun, SmallBlueSun).</summary>
+    static readonly HashSet<int> SunTypes = new() { 0, 1, 2, 13, 53, 54 };
+
+    readonly Dictionary<int, Plant> _plants = new();
+    readonly Dictionary<int, Zombie> _zombies = new();
+    readonly Dictionary<int, CoinSun> _suns = new();
+    readonly Dictionary<int, int> _handleOfId = new();
+    int _nextHandle;
+
+    /// <summary>Set while the bridge enters or ends a level for the host, so the joiner's level patches let it through.</summary>
+    public static bool ActingForHost;
+    /// <summary>Set while the bridge itself removes something (resync, refusing a self-made plant).</summary>
+    public static bool InternalKill;
+    /// <summary>The level's game speed, which every player keeps while the level runs.</summary>
+    public float LevelSpeed { get; set; } = 1f;
+
     public string GameVersion => Application.version;
-    public LevelInfo? CurrentLevel => null;
+
+    public LevelInfo? CurrentLevel =>
+        Board.Instance == null ? null
+        : new LevelInfo((int)GameAPP.theBoardType, GameAPP.theBoardLevel, 0, Time.timeScale > 0 ? Time.timeScale : 1f, Array.Empty<byte>());
+
+    public bool IsCoopSupported(in LevelInfo level)
+    {
+        var type = (LevelType)level.LevelType;
+        if (type != LevelType.Advanture && !(type == LevelType.NewAdvanture && level.LevelNumber < 1000)) return false;
+        var board = Board.Instance;
+        if (board == null) return false;
+        var t = board.boardTag;
+        bool special = t.isConvey || t.isBoss || t.isBoss2 || t.snowBoss || t.HorseBoss || t.imZombieBoss || t.isHammerZombie
+            || t.isSquash || t.isTravel || t.isIZ || t.isShooting || t.isBejeweled || t.isChess || t.is2048 || t.isScaryPot
+            || t.isTowerDefence || t.isSeedRain || t.isRandomMix || t.isSuperRandom || t.isEndless || t.isTreasure || t.isGarden
+            || t.isTutor || t.disableSelectCard || t.isBigMap;
+        return !special && ConveyManager.Instance == null;
+    }
+
+    /// <summary>New level: forget every handle (they are never reused within a level).</summary>
+    public void ResetHandles()
+    {
+        _plants.Clear();
+        _zombies.Clear();
+        _suns.Clear();
+        _handleOfId.Clear();
+        _nextHandle = 0;
+    }
+
+    int HandleOf(UnityEngine.Object o)
+    {
+        int id = o.GetInstanceID();
+        if (!_handleOfId.TryGetValue(id, out int h)) _handleOfId[id] = h = _nextHandle++;
+        return h;
+    }
+
+    public void EnterLevel(in LevelInfo level)
+    {
+        ResetHandles();
+        LevelSpeed = level.Speed;
+        ActingForHost = true;
+        try
+        {
+            if (Board.Instance != null) Board.Instance.Die();
+            UIMgr.EnterGame((LevelType)level.LevelType, level.LevelNumber, -1, null);
+        }
+        finally { ActingForHost = false; }
+    }
 
     public int Sun
     {
@@ -22,27 +88,280 @@ internal sealed class GameBridge : IGameBridge
         set { if (Board.Instance != null) Board.Instance.theSun = value; }
     }
 
-    /// <summary>Plants the host has unlocked, sent to joiners for their card pick. Task 10.</summary>
-    public int[] UnlockedPlants() => Array.Empty<int>();
+    public int CardCost(int cardId)
+    {
+        var data = PlantDataManager.GetPlantData((PlantType)cardId);
+        return data != null ? data.cost : 0;
+    }
 
-    public bool IsCoopSupported(in LevelInfo level) => throw Todo();
-    public void EnterLevel(in LevelInfo level) => throw Todo();
-    public int CardCost(int cardId) => throw Todo();
-    public bool CanPlace(int cardId, int col, int row) => throw Todo();
-    public int Place(int cardId, int col, int row) => throw Todo();
-    public bool Shovel(int col, int row) => throw Todo();
-    public int CollectSun(int handle) => throw Todo();
-    public int SpawnZombie(int zombieType, int row, float x) => throw Todo();
-    public int SpawnSun(float x, float y, int value) => throw Todo();
-    public int SpawnPlant(int plantType, int col, int row) => throw Todo();
-    public void Kill(EntityKind kind, int handle) => throw Todo();
-    public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into) => throw Todo();
-    public void ApplyCorrection(int handle, float x, float y, long hp) => throw Todo();
-    public IEnumerable<(int col, int row, int plantType)> PlantGrid() => throw Todo();
-    public int ZombieCount => throw Todo();
-    public (int type, int col, int row) Describe(int handle) => throw Todo();
-    public void EndLevel(bool won) => throw Todo();
-    public void ReturnToMenu() => throw Todo();
+    public bool CanPlace(int cardId, int col, int row)
+    {
+        var board = Board.Instance;
+        if (board == null) return false;
+        var type = (PlantType)cardId;
+        if (PlaceManager.CanPlace(col, row, type)) return true;
+        var there = Lawnf.GetPlant(col, row, board);
+        return there != null && MixData.TryGetMix(there.thePlantType, type, out _, true);
+    }
 
-    static NotImplementedException Todo() => new("in-level co-op arrives in the next step (Task 10)");
+    /// <summary>Host, for a joiner's request: fuse onto the plant there when a recipe exists, otherwise plant.</summary>
+    public int Place(int cardId, int col, int row) => Safe(nameof(Place), () =>
+    {
+        var board = Board.Instance;
+        if (board == null || CreatePlant.Instance == null) return -1;
+        var type = (PlantType)cardId;
+        var there = Lawnf.GetPlant(col, row, board);
+        var made = there != null && MixData.TryGetMix(there.thePlantType, type, out _, true)
+            ? CreatePlant.Instance.CheckMix(col, row, type, null)
+            : CreatePlant.Instance.SetPlant(col, row, type, null, default, false, true, null, null);
+        if (made == null) Log.Debug($"Place {type} at {col},{row} made nothing ({Why(col, row)})");
+        return Track(made);
+    }, -1);
+
+    public bool Shovel(int col, int row)
+    {
+        var plant = Board.Instance == null ? null : Lawnf.GetPlant(col, row, Board.Instance);
+        if (plant == null) return false;
+        plant.Die(Plant.DieReason.ByShovel);
+        return true;
+    }
+
+    public int CollectSun(int handle)
+    {
+        if (!_suns.TryGetValue(handle, out var sun) || sun == null) return -1;
+        int value = sun.sunPrice;
+        _suns.Remove(handle);
+        sun.Die();
+        return value;
+    }
+
+    public int SpawnZombie(int zombieType, int row, float x) => Safe(nameof(SpawnZombie), () =>
+    {
+        if (CreateZombie.Instance == null) return -1;
+        var z = CreateZombie.Instance.SetZombie(row, (ZombieType)zombieType, x, false, false);
+        if (z == null) Log.Debug($"SpawnZombie {(ZombieType)zombieType} row {row} x {x:F2} made nothing (status {GameAPP.theGameStatus})");
+        return Track(z);
+    }, -1);
+
+    public int SpawnSun(float x, float y, int value)
+    {
+        if (CreateItem.Instance == null) return -1;
+        var go = CreateItem.Instance.SetCoin(0, 0, 0, 0, new Vector3(x, y, 0f), true);
+        var sun = go == null ? null : go.GetComponent<CoinSun>();
+        if (sun == null) return -1;
+        sun.sunPrice = value;
+        return Track(sun);
+    }
+
+    public int SpawnPlant(int plantType, int col, int row) => Safe(nameof(SpawnPlant), () =>
+    {
+        if (CreatePlant.Instance == null) return -1;
+        var p = CreatePlant.Instance.SetPlant(col, row, (PlantType)plantType, null, default, true, false, null, null);
+        if (p == null) Log.Debug($"SpawnPlant {(PlantType)plantType} at {col},{row} made nothing ({Why(col, row)})");
+        return Track(p);
+    }, -1);
+
+    static string Why(int col, int row)
+    {
+        var board = Board.Instance;
+        var there = board == null ? null : Lawnf.GetPlant(col, row, board);
+        return $"status {GameAPP.theGameStatus}, cell has {(there == null ? "nothing" : there.thePlantType.ToString())}";
+    }
+
+    static string FirstLine(string s) { int i = s.IndexOf((char)10); return i < 0 ? s : s[..i]; }
+
+    /// <summary>Game calls can throw (a null inside native code). Never let that break the session's tick.</summary>
+    static T Safe<T>(string what, Func<T> call, T fallback)
+    {
+        try { return call(); }
+        catch (Exception e) { Log.Warn($"{what} failed: {e.GetType().Name}: {FirstLine(e.Message)}"); return fallback; }
+    }
+
+    public void Kill(EntityKind kind, int handle)
+    {
+        switch (kind)
+        {
+            case EntityKind.Plant when _plants.Remove(handle, out var p) && p != null: p.Die(Plant.DieReason.Default); break;
+            case EntityKind.Zombie when _zombies.Remove(handle, out var z) && z != null: KillZombie(z); break;
+            case EntityKind.Sun when _suns.Remove(handle, out var s) && s != null: s.Die(); break;
+        }
+    }
+
+    /// <summary>
+    /// On a joiner, local damage can put a zombie into the Dying state while its Die is blocked; calling Die
+    /// again then leaves it on the board. RemoveFromLink (only ever called by Die) takes it off the list for good.
+    /// </summary>
+    static void KillZombie(Zombie z)
+    {
+        z.Die(0);
+        if (z == null || Board.Instance == null || !Board.Instance.zombieArray.Contains(z)) return;
+        z.RemoveFromLink();
+        UnityEngine.Object.Destroy(z.gameObject);
+    }
+
+    public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into)
+    {
+        into.Clear();
+        _plants.Clear();
+        _zombies.Clear();
+        var board = Board.Instance;
+        if (board == null) return;
+        foreach (var p in board.boardEntity.plantArray)
+        {
+            if (p == null || p.dying) continue;
+            int h = HandleOf(p);
+            _plants[h] = p;
+            var pos = p.transform.position;
+            into.Add((h, EntityKind.Plant, pos.x, pos.y, p.thePlantHealth));
+        }
+        foreach (var z in board.zombieArray)
+        {
+            if (z == null || z.isPreview) continue; // a zombie mid-death is still on the board until Die removes it
+            int h = HandleOf(z);
+            _zombies[h] = z;
+            var pos = z.transform.position;
+            into.Add((h, EntityKind.Zombie, pos.x, pos.y, z.theHealth));
+        }
+        PruneSuns();
+        foreach (var (h, s) in _suns)
+        {
+            var pos = s.transform.position;
+            into.Add((h, EntityKind.Sun, pos.x, pos.y, s.sunPrice));
+        }
+    }
+
+    public void ApplyCorrection(int handle, float x, float y, long hp)
+    {
+        if (_zombies.TryGetValue(handle, out var z) && z != null)
+        {
+            var pos = z.transform.position;
+            z.transform.position = new Vector3(x, y, pos.z);
+            z.theHealth = hp;
+        }
+        else if (_plants.TryGetValue(handle, out var p) && p != null)
+            p.thePlantHealth = (int)Math.Clamp(hp, int.MinValue, int.MaxValue); // plants don't move
+    }
+
+    public IEnumerable<(int col, int row, int plantType)> PlantGrid()
+    {
+        var board = Board.Instance;
+        if (board == null) yield break;
+        foreach (var p in board.boardEntity.plantArray)
+            if (p != null && !p.dying) yield return (p.thePlantColumn, p.thePlantRow, (int)p.thePlantType);
+    }
+
+    public int ZombieCount
+    {
+        get
+        {
+            var board = Board.Instance;
+            if (board == null) return 0;
+            int n = 0;
+            foreach (var z in board.zombieArray) if (z != null && !z.isPreview) n++;
+            return n;
+        }
+    }
+
+    public (int type, int col, int row) Describe(int handle)
+    {
+        if (_plants.TryGetValue(handle, out var p) && p != null) return ((int)p.thePlantType, p.thePlantColumn, p.thePlantRow);
+        if (_zombies.TryGetValue(handle, out var z) && z != null) return ((int)z.theZombieType, -1, z.theZombieRow);
+        if (_suns.TryGetValue(handle, out var s) && s != null) return (s.sunPrice, -1, -1);
+        return (-1, -1, -1);
+    }
+
+    public void EndLevel(bool won)
+    {
+        ActingForHost = true;
+        try
+        {
+            if (won && Board.Instance != null) Lawnf.SetAward(Board.Instance, Vector2.zero, false, false);
+            else if (!won) UIMgr.EnterLoseMenu("");
+        }
+        finally { ActingForHost = false; }
+    }
+
+    public void ReturnToMenu()
+    {
+        ActingForHost = true;
+        try
+        {
+            if (Board.Instance != null) Board.Instance.Die();
+            UIMgr.EnterMainMenu();
+        }
+        finally { ActingForHost = false; }
+    }
+
+    /// <summary>One line per zombie on the board, for diagnosing desyncs.</summary>
+    public string DumpZombies()
+    {
+        var board = Board.Instance;
+        if (board == null) return "no board";
+        var parts = new List<string>();
+        foreach (var z in board.zombieArray)
+        {
+            if (z == null) { parts.Add("null"); continue; }
+            parts.Add($"{z.theZombieType}@r{z.theZombieRow} x={z.transform.position.x:F2} hp={z.theHealth} alive={z.Alive} status={z.theStatus}{(z.isPreview ? " preview" : "")}");
+        }
+        return parts.Count == 0 ? "none" : string.Join(" | ", parts);
+    }
+
+    /// <summary>Called by the SetCoin patch for every coin; keeps the suns (there is no board list of them).</summary>
+    public void OnCoinCreated(GameObject coin)
+    {
+        var sun = coin == null ? null : coin.GetComponent<CoinSun>();
+        if (sun != null && SunTypes.Contains(sun.theCoinType)) _suns[HandleOf(sun)] = sun;
+    }
+
+    public bool TryHandle(CoinSun sun, out int handle)
+    {
+        handle = sun == null ? -1 : HandleOf(sun);
+        return handle >= 0 && _suns.ContainsKey(handle);
+    }
+
+    public static bool IsSunCoin(GameObject coin)
+    {
+        var sun = coin == null ? null : coin.GetComponent<CoinSun>();
+        return sun != null && SunTypes.Contains(sun.theCoinType);
+    }
+
+    /// <summary>Plants the host has unlocked, sent to joiners for their card pick.</summary>
+    public int[] UnlockedPlants() =>
+        Enum.GetValues<PlantType>().Where(t => (int)t >= 0 && SafeUnlocked(t)).Select(t => (int)t).Distinct().ToArray();
+
+    static bool SafeUnlocked(PlantType t)
+    {
+        try { return PlantDataManager.IsUnlocked(t); }
+        catch (Exception) { return false; }
+    }
+
+    void PruneSuns()
+    {
+        List<int>? dead = null;
+        foreach (var (h, s) in _suns) if (s == null) (dead ??= new()).Add(h);
+        if (dead != null) foreach (var h in dead) _suns.Remove(h);
+    }
+
+    int Track(Plant? p)
+    {
+        if (p == null) return -1;
+        int h = HandleOf(p);
+        _plants[h] = p;
+        return h;
+    }
+
+    int Track(Zombie? z)
+    {
+        if (z == null) return -1;
+        int h = HandleOf(z);
+        _zombies[h] = z;
+        return h;
+    }
+
+    int Track(CoinSun s)
+    {
+        int h = HandleOf(s);
+        _suns[h] = s;
+        return h;
+    }
 }

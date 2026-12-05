@@ -1,0 +1,191 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using FusionCoop.Game;
+using HarmonyLib;
+using Il2Cpp;
+using Il2CppGameLevel;
+using UnityEngine;
+
+namespace FusionCoop.Hooks;
+
+// Harmony patches on 4.1. Every target is also in HookList. Patches never throw into the game:
+// each body is small and falls back to the game's own behavior when no party is running.
+
+/// <summary>Helpers the patches share.</summary>
+internal static class Party
+{
+    public static bool JoinerInLevel => Mod.Join is { InLevel: true };
+    public static bool InLevel => JoinerInLevel || Mod.Host is { InLevel: true };
+    public static bool BlockSpawn => JoinerInLevel && !Mod.Join!.AllowLocalSpawn;
+    public static bool BlockDeath => JoinerInLevel && !Mod.Join!.AllowLocalDeath && !GameBridge.InternalKill;
+    public static bool BlockLevelEnd => JoinerInLevel && !Mod.Join!.AllowLocalLevelEnd && !GameBridge.ActingForHost;
+}
+
+// ---- the joiner's own clicks become requests to the host ----
+
+[HarmonyPatch(typeof(Mouse), "TryToSetPlantByCard")]
+internal static class PlacePatch
+{
+    static bool Prefix(Mouse __instance)
+    {
+        var j = Mod.Join;
+        if (j is not { InLevel: true }) return true;
+        var card = __instance.theCardOnMouse;
+        if (!j.OnLocalPlace((int)__instance.thePlantTypeOnMouse, __instance.theMouseColumn, __instance.theMouseRow)) return true;
+        try { card?.UseOnce(); card?.PutDown(); } catch (Exception e) { Log.Debug($"card after place: {e.Message}"); }
+        return false; // the host places it; it arrives as PlantSpawned
+    }
+}
+
+[HarmonyPatch(typeof(Shovel), nameof(Shovel.Use), typeof(Mouse))]
+internal static class ShovelPatch
+{
+    static bool Prefix(Mouse mouse)
+    {
+        var j = Mod.Join;
+        return j is not { InLevel: true } || !j.OnLocalShovel(mouse.theMouseColumn, mouse.theMouseRow);
+    }
+}
+
+[HarmonyPatch(typeof(CoinSun), "MoveToPosition")]
+internal static class SunCollectPatch
+{
+    static bool Prefix(CoinSun __instance)
+    {
+        var j = Mod.Join;
+        if (j is not { InLevel: true }) return true;
+        if (Mod.Bridge.TryHandle(__instance, out int h)) j.OnLocalCollectSun(h);
+        __instance.Die(); // the host adds it to the shared sun; never count it here
+        return false;
+    }
+}
+
+// ---- things the joiner's game must not do by itself ----
+
+[HarmonyPatch(typeof(Board), "NewZombieUpdate")]
+internal static class WavePatch { static bool Prefix() => !Party.BlockSpawn; }
+
+[HarmonyPatch(typeof(BoardSpawner), nameof(BoardSpawner.SummonZombies), typeof(int))]
+internal static class SummonPatch { static bool Prefix() => !Party.BlockSpawn; }
+
+[HarmonyPatch(typeof(Board), "SunUpdate")]
+internal static class SkySunPatch { static bool Prefix() => !Party.BlockSpawn; }
+
+[HarmonyPatch(typeof(CreateItem), nameof(CreateItem.SetCoin))]
+internal static class CoinPatch
+{
+    static void Postfix(GameObject __result)
+    {
+        if (__result == null) return;
+        if (Party.BlockSpawn && GameBridge.IsSunCoin(__result))
+        {
+            // a sunflower or zombie drop on a joiner: the host announces its own
+            __result.GetComponent<CoinSun>()?.Die();
+            return;
+        }
+        Mod.Bridge.OnCoinCreated(__result);
+    }
+}
+
+[HarmonyPatch(typeof(CreatePlant), nameof(CreatePlant.SetPlant),
+    typeof(int), typeof(int), typeof(PlantType), typeof(Plant), typeof(Vector2), typeof(bool), typeof(bool), typeof(Plant), typeof(TravelRoguePlantData))]
+internal static class SelfMadePlantPatch
+{
+    static void Postfix(Plant __result)
+    {
+        if (__result == null || !Party.BlockSpawn) return;
+        // a Sun-shroom growing up, a wheat change...: on a joiner only the host's PlantSpawned may add plants
+        GameBridge.InternalKill = true;
+        try { __result.Die(Plant.DieReason.Default); }
+        finally { GameBridge.InternalKill = false; }
+    }
+}
+
+[HarmonyPatch(typeof(SaveInfo), nameof(SaveInfo.SavePlayerData))]
+internal static class SavePatch
+{
+    static bool Prefix() => Mod.Join == null; // a joiner plays with the host's plants: never write their save
+}
+
+[HarmonyPatch(typeof(PlantDataManager), nameof(PlantDataManager.IsUnlocked), typeof(PlantType))]
+internal static class UnlockPatch
+{
+    static bool Prefix(PlantType plantType, ref bool __result)
+    {
+        var plants = Mod.Join?.HostPlants;
+        if (plants == null || plants.Length == 0) return true;
+        __result = Array.IndexOf(plants, (int)plantType) >= 0; // pick from the host's plants
+        return false;
+    }
+}
+
+// ---- level flow ----
+
+[HarmonyPatch(typeof(UIMgr), nameof(UIMgr.EnterGame))]
+internal static class EnterGamePatch
+{
+    static bool Prefix()
+    {
+        if (Mod.Join == null || GameBridge.ActingForHost) return true;
+        Mod.Notice("In a party the host picks the level. Press F9 to leave the party.");
+        return false;
+    }
+
+    static void Postfix() => Mod.OnHostEnteredLevel();
+}
+
+[HarmonyPatch(typeof(BoardVictory), nameof(BoardVictory.OnUpdate))]
+internal static class VictoryCheckPatch { static bool Prefix() => !Party.JoinerInLevel; } // the host decides the win
+
+[HarmonyPatch(typeof(Lawnf), nameof(Lawnf.SetAward))]
+internal static class WinPatch
+{
+    static void Postfix() { if (Mod.Host is { InLevel: true } h) h.OnLevelEnd(won: true); }
+}
+
+[HarmonyPatch(typeof(UIMgr), nameof(UIMgr.EnterLoseMenu))]
+internal static class LosePatch
+{
+    static bool Prefix()
+    {
+        if (Party.BlockLevelEnd) return false; // a zombie reached the house only on this PC
+        if (Mod.Host is { InLevel: true } h) h.OnLevelEnd(won: false);
+        return true;
+    }
+}
+
+[HarmonyPatch(typeof(Board), nameof(Board.Die))]
+internal static class LeaveLevelPatch
+{
+    static void Prefix() { if (Mod.Host is { InLevel: true } h) h.OnLevelEnd(won: false); } // the host quit the level
+}
+
+[HarmonyPatch(typeof(InGameBtn), "SpeedTrigger")]
+internal static class SpeedButtonPatch { static bool Prefix() => !Party.InLevel; } // everyone keeps the level's speed
+
+[HarmonyPatch(typeof(StartGameBtn), nameof(StartGameBtn.OnMouseUp))]
+internal static class LetsRockPatch
+{
+    static bool Prefix(StartGameBtn __instance) => Mod.OnLetsRock(__instance);
+}
+
+/// <summary>
+/// Deaths: only the base Plant.Die, Zombie.Die and Plant.Crashed are patched. Every override calls the base
+/// (docs/notes/4.1-survey.md item 5), and many overrides share one compiled body with unrelated methods
+/// (COMDAT folding): patching those made code that runs every frame jump into this prefix and crashed the game.
+/// shortcut: an override's own effects before it calls base (an explosion) still play on joiners; patch
+/// individual overrides only after checking their native bodies are not shared.
+/// </summary>
+[HarmonyPatch]
+internal static class DeathPatches
+{
+    static System.Collections.Generic.IEnumerable<MethodBase> TargetMethods()
+    {
+        yield return AccessTools.Method(typeof(Plant), nameof(Plant.Die), new[] { typeof(Plant.DieReason) });
+        yield return AccessTools.Method(typeof(Zombie), nameof(Zombie.Die), new[] { typeof(int) });
+        yield return AccessTools.Method(typeof(Plant), nameof(Plant.Crashed));
+    }
+
+    static bool Prefix() => !Party.BlockDeath;
+}

@@ -6,7 +6,8 @@ public readonly record struct LevelInfo(int LevelType, int LevelNumber, int Seed
 
 /// <summary>
 /// Everything the co-op logic needs from the game. Implemented over 4.2's classes by the mod,
-/// and by a fake in tests. Called only on the game thread. Handles are local ints chosen by the bridge.
+/// and by a fake in tests. Called only on the game thread. Handles are local ints chosen by the bridge:
+/// always 0 or more and never reused within a level; -1 means "failed".
 /// Sun accounting belongs to the session: <see cref="Place"/> never charges sun and
 /// <see cref="CollectSun"/> never adds it; the caller does both through <see cref="Sun"/>.
 /// </summary>
