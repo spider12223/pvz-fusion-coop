@@ -24,6 +24,11 @@ internal sealed class GameBridge : IGameBridge
     readonly Dictionary<int, CoinSun> _suns = new();
     readonly Dictionary<int, Bullet> _bullets = new();
     readonly Dictionary<int, int> _handleOfId = new();
+    readonly Dictionary<int, int> _howDied = new();
+    readonly Dictionary<int, SunInfo> _sunArgs = new();
+
+    /// <summary>Death reasons beyond the game's own Plant.DieReason values.</summary>
+    public const int Crushed = 1000, Ash = 2000;
     int _nextHandle;
 
     /// <summary>Set while the bridge enters or ends a level for the host, so the joiner's level patches let it through.</summary>
@@ -61,7 +66,26 @@ internal sealed class GameBridge : IGameBridge
         _suns.Clear();
         _bullets.Clear();
         _handleOfId.Clear();
+        _howDied.Clear();
+        _sunArgs.Clear();
         _nextHandle = 0;
+    }
+
+    /// <summary>Host: remember how this one died. Ash and crushed are kept even if a plain Die follows.</summary>
+    public void RecordDeath(UnityEngine.Object o, int how, bool special)
+    {
+        int h = HandleOf(o);
+        if (special || !_howDied.TryGetValue(h, out var old) || (old != Ash && old != Crushed)) _howDied[h] = how;
+    }
+
+    public int HowDied(int handle) => _howDied.TryGetValue(handle, out var how) ? how : 0;
+
+    public bool RunAction(int handle, int actionId)
+    {
+        Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase? target =
+            _plants.TryGetValue(handle, out var p) && p != null ? p
+            : _zombies.TryGetValue(handle, out var z) && z != null ? z : null;
+        return target != null && Hooks.ActionHooks.Run(target, actionId);
     }
 
     /// <summary>Bullets come from a pool, so one object is many bullets over time: each SetBullet starts a new handle.</summary>
@@ -71,7 +95,7 @@ internal sealed class GameBridge : IGameBridge
         _bullets[HandleOf(b)] = b;
     }
 
-    int HandleOf(UnityEngine.Object o)
+    internal int HandleOf(UnityEngine.Object o)
     {
         int id = o.GetInstanceID();
         if (!_handleOfId.TryGetValue(id, out int h)) _handleOfId[id] = h = _nextHandle++;
@@ -152,14 +176,27 @@ internal sealed class GameBridge : IGameBridge
         return Track(z);
     }, -1);
 
-    public int SpawnSun(float x, float y, int value)
+    /// <summary>Joiner: the host's exact SetCoin call, so the sun appears and falls the same way.</summary>
+    public int SpawnSun(in SunInfo s)
     {
-        if (CreateItem.Instance == null) return -1;
-        var go = CreateItem.Instance.SetCoin(0, 0, 0, 0, new Vector3(x, y, 0f), true);
-        var sun = go == null ? null : go.GetComponent<CoinSun>();
-        if (sun == null) return -1;
-        sun.sunPrice = value;
-        return Track(sun);
+        var a = s;
+        return Safe(nameof(SpawnSun), () =>
+        {
+            if (CreateItem.Instance == null) return -1;
+            var go = CreateItem.Instance.SetCoin(a.Col, a.Row, a.ItemType, a.MoveType, new Vector3(a.X, a.Y, 0f), a.FreeSet);
+            var sun = go == null ? null : go.GetComponent<CoinSun>();
+            if (sun == null) return -1;
+            sun.sunPrice = a.Value;
+            return Track(sun);
+        }, -1);
+    }
+
+    public bool TryDescribeSun(int handle, out SunInfo info)
+    {
+        info = default;
+        if (!_sunArgs.TryGetValue(handle, out var args) || !_suns.TryGetValue(handle, out var sun) || sun == null) return false;
+        info = args with { Value = sun.sunPrice };
+        return true;
     }
 
     public int SpawnPlant(int plantType, int col, int row) => Safe(nameof(SpawnPlant), () =>
@@ -186,12 +223,12 @@ internal sealed class GameBridge : IGameBridge
         catch (Exception e) { Log.Warn($"{what} failed: {e.GetType().Name}: {FirstLine(e.Message)}"); return fallback; }
     }
 
-    public void Kill(EntityKind kind, int handle)
+    public void Kill(EntityKind kind, int handle, int how)
     {
         switch (kind)
         {
-            case EntityKind.Plant when _plants.Remove(handle, out var p) && p != null: p.Die(Plant.DieReason.Default); break;
-            case EntityKind.Zombie when _zombies.Remove(handle, out var z) && z != null: KillZombie(z); break;
+            case EntityKind.Plant when _plants.Remove(handle, out var p) && p != null: KillPlant(p, how); break;
+            case EntityKind.Zombie when _zombies.Remove(handle, out var z) && z != null: KillZombie(z, how); break;
             case EntityKind.Sun when _suns.Remove(handle, out var s) && s != null: s.Die(); break;
             case EntityKind.Bullet when _bullets.Remove(handle, out var b) && b != null && !b.dying: b.Die(); break;
         }
@@ -201,12 +238,20 @@ internal sealed class GameBridge : IGameBridge
     /// On a joiner, local damage can put a zombie into the Dying state while its Die is blocked; calling Die
     /// again then leaves it on the board. RemoveFromLink (only ever called by Die) takes it off the list for good.
     /// </summary>
-    static void KillZombie(Zombie z)
+    static void KillZombie(Zombie z, int how)
     {
-        z.Die(0);
+        if (how != 0) Log.Debug($"[death] zombie {z.theZombieType} dies as on the host (how {how})");
+        if (how == Ash) Safe("ash", () => { z.ForceCarred(PlantType.Nothing); return 0; }, 0); // the ash effect, as on the host
+        z.Die(how == Ash ? 0 : how);
         if (z == null || Board.Instance == null || !Board.Instance.zombieArray.Contains(z)) return;
         z.RemoveFromLink();
         UnityEngine.Object.Destroy(z.gameObject);
+    }
+
+    static void KillPlant(Plant p, int how)
+    {
+        if (how == Crushed) Safe("crush", () => { p.Crashed(0, 0, null); return 0; }, 0); // flattened, as on the host
+        if (p != null && !p.dying) p.Die(Enum.IsDefined(typeof(Plant.DieReason), how) ? (Plant.DieReason)how : Plant.DieReason.Default);
     }
 
     public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into)
@@ -354,11 +399,14 @@ internal sealed class GameBridge : IGameBridge
         return parts.Count == 0 ? "none" : string.Join(" | ", parts);
     }
 
-    /// <summary>Called by the SetCoin patch for every coin; keeps the suns (there is no board list of them).</summary>
-    public void OnCoinCreated(GameObject coin)
+    /// <summary>Called by the SetCoin patch for every coin; keeps the suns (there is no board list of them) and the call's arguments.</summary>
+    public void OnCoinCreated(GameObject coin, int col, int row, int itemType, int moveType, Vector3 pos, bool freeSet)
     {
         var sun = coin == null ? null : coin.GetComponent<CoinSun>();
-        if (sun != null && SunTypes.Contains(sun.theCoinType)) _suns[HandleOf(sun)] = sun;
+        if (sun == null || !SunTypes.Contains(sun.theCoinType)) return;
+        int h = HandleOf(sun);
+        _suns[h] = sun;
+        _sunArgs[h] = new SunInfo(pos.x, pos.y, sun.sunPrice, col, row, itemType, moveType, freeSet);
     }
 
     public bool TryHandle(CoinSun sun, out int handle)

@@ -12,8 +12,8 @@ namespace FusionCoop;
 /// </summary>
 internal static class TestDriver
 {
-    static int _step, _placed;
-    static double _at, _lastLog;
+    static int _step, _placed, _bombs;
+    static double _at, _lastLog, _nextBomb;
 
     public static void Tick()
     {
@@ -50,7 +50,21 @@ internal static class TestDriver
             case 4 when now >= _at && _placed < 5:
                 CreatePlant.Instance.SetPlant(1, _placed, PlantType.Peashooter, null, default, true, true, null, null);
                 Log.Info($"[test] host planted at 1,{_placed}");
-                _placed++; _at = now + 3; break;
+                _placed++; _at = now + 3; _nextBomb = now + 20; break;
+            case 4 when _placed >= 5 && now >= _nextBomb && _bombs < 6 && Board.Instance != null:
+                // a Cherry Bomb right where a zombie is: the explosion must show on every screen
+                foreach (var z in Board.Instance.zombieArray)
+                {
+                    if (z == null || z.isPreview) continue;
+                    int col = Math.Clamp(Lawnf.GetColumnFromX(z.transform.position.x), 2, 8);
+                    if (CreatePlant.Instance.SetPlant(col, z.theZombieRow, PlantType.CherryBomb, null, default, true, true, null, null) != null)
+                    {
+                        Log.Info($"[test] host cherry bomb at {col},{z.theZombieRow}");
+                        _bombs++;
+                        break;
+                    }
+                }
+                _nextBomb = now + 15; break;
         }
     }
 
@@ -64,7 +78,12 @@ internal static class TestDriver
                 int col = 2 + j!.PlayerId; // each joiner plants its own column
                 j.OnLocalPlace((int)PlantType.Peashooter, col, _placed);
                 Log.Info($"[test] joiner asked for {col},{_placed}");
-                _placed++; _at = now + 4; break;
+                _placed++; _at = now + 4; _nextBomb = now + 25 + 7 * j.PlayerId; break;
+            case 1 when _placed >= 5 && now >= _nextBomb && _bombs < 4:
+                int lane = (_bombs + j!.PlayerId) % 5; // a Jalapeno burns a whole lane
+                j.OnLocalPlace((int)PlantType.Jalapeno, 7, lane);
+                Log.Info($"[test] joiner asked for a jalapeno at 7,{lane}");
+                _bombs++; _nextBomb = now + 20; break;
         }
     }
 

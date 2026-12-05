@@ -75,7 +75,7 @@ internal static class SkySunPatch { static bool Prefix() => !Party.BlockSpawn; }
 [HarmonyPatch(typeof(CreateItem), nameof(CreateItem.SetCoin))]
 internal static class CoinPatch
 {
-    static void Postfix(GameObject __result)
+    static void Postfix(GameObject __result, int theColumn, int theRow, int theItemType, int theMoveType, Vector3 pos, bool freeSet)
     {
         if (__result == null) return;
         if (Party.BlockSpawn && GameBridge.IsSunCoin(__result))
@@ -84,7 +84,7 @@ internal static class CoinPatch
             __result.GetComponent<CoinSun>()?.Die();
             return;
         }
-        Mod.Bridge.OnCoinCreated(__result);
+        Mod.Bridge.OnCoinCreated(__result, theColumn, theRow, theItemType, theMoveType, pos, freeSet);
     }
 }
 
@@ -182,22 +182,66 @@ internal static class LetsRockPatch
     static bool Prefix(StartGameBtn __instance) => Mod.OnLetsRock(__instance);
 }
 
-/// <summary>
-/// Deaths: only the base Plant.Die, Zombie.Die and Plant.Crashed are patched. Every override calls the base
-/// (docs/notes/4.1-survey.md item 5), and many overrides share one compiled body with unrelated methods
-/// (COMDAT folding): patching those made code that runs every frame jump into this prefix and crashed the game.
-/// shortcut: an override's own effects before it calls base (an explosion) still play on joiners; patch
-/// individual overrides only after checking their native bodies are not shared.
-/// </summary>
-[HarmonyPatch]
-internal static class DeathPatches
-{
-    static System.Collections.Generic.IEnumerable<MethodBase> TargetMethods()
-    {
-        yield return AccessTools.Method(typeof(Plant), nameof(Plant.Die), new[] { typeof(Plant.DieReason) });
-        yield return AccessTools.Method(typeof(Zombie), nameof(Zombie.Die), new[] { typeof(int) });
-        yield return AccessTools.Method(typeof(Plant), nameof(Plant.Crashed));
-    }
+// ---- deaths: only the base Plant.Die, Zombie.Die and Plant.Crashed are patched. Every override calls the base
+// (docs/notes/4.1-survey.md item 5), and many overrides share one compiled body with unrelated methods (COMDAT
+// folding): patching those made code that runs every frame jump into these prefixes and crashed the game.
+// shortcut: an override's own effects before it calls base still play on joiners; patch individual overrides
+// only after checking their native bodies are not shared (ActionHooks shows how).
+// The host records how each one died, so joiners replay the same death.
 
-    static bool Prefix() => !Party.BlockDeath;
+[HarmonyPatch(typeof(Zombie), nameof(Zombie.Die), typeof(int))]
+internal static class ZombieDiePatch
+{
+    static bool Prefix(Zombie __instance, int reason)
+    {
+        if (Party.BlockDeath) return false;
+        if (Mod.Host is { InLevel: true }) Mod.Bridge.RecordDeath(__instance, reason, special: false);
+        return true;
+    }
+}
+
+[HarmonyPatch(typeof(Plant), nameof(Plant.Die), typeof(Plant.DieReason))]
+internal static class PlantDiePatch
+{
+    static bool Prefix(Plant __instance, Plant.DieReason reason)
+    {
+        if (Party.BlockDeath) return false;
+        if (Mod.Host is { InLevel: true }) Mod.Bridge.RecordDeath(__instance, (int)reason, special: false);
+        return true;
+    }
+}
+
+[HarmonyPatch(typeof(Plant), nameof(Plant.Crashed))]
+internal static class PlantCrashedPatch
+{
+    static bool Prefix(Plant __instance)
+    {
+        if (Party.BlockDeath) return false;
+        if (Mod.Host is { InLevel: true }) Mod.Bridge.RecordDeath(__instance, GameBridge.Crushed, special: true);
+        return true;
+    }
+}
+
+/// <summary>Every burned-to-ash death goes through SetCarred (from Charred, ForceCarred and ApplyDamage).</summary>
+[HarmonyPatch(typeof(Zombie), nameof(Zombie.SetCarred))]
+internal static class AshPatch
+{
+    static bool Prefix(Zombie __instance)
+    {
+        if (Party.BlockDeath) return false;
+        if (Mod.Host is { InLevel: true }) Mod.Bridge.RecordDeath(__instance, GameBridge.Ash, special: true);
+        return true;
+    }
+}
+
+/// <summary>On a joiner, local damage never kills: the zombie keeps at least 1 health until the host's copy dies.</summary>
+[HarmonyPatch(typeof(Zombie), nameof(Zombie.ApplyDamage))]
+internal static class DamagePatch
+{
+    static void Prefix(Zombie __instance, ref int dmg)
+    {
+        if (!Party.BlockDeath) return;
+        long hp = __instance.theHealth;
+        if (dmg >= hp) dmg = (int)Math.Max(0, hp - 1);
+    }
 }

@@ -86,6 +86,9 @@ public static class HookList
         new("Il2Cpp.InitZombieList", "zombieList"),
         new("Il2Cpp.Zombie", "theHealth"),
         new("Il2Cpp.Zombie", "RemoveFromLink"),
+        new("Il2Cpp.Zombie", "SetCarred"),
+        new("Il2Cpp.Zombie", "ForceCarred", "PlantType"),
+        new("Il2Cpp.Zombie", "ApplyDamage", "DamageType", "int", "PlantType"),
         new("Il2Cpp.Plant", "thePlantHealth"),
         new("Il2Cpp.CoinSun", "sunPrice"),
     };

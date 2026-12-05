@@ -55,6 +55,9 @@ public sealed class Mod : MelonMod
             Broken = $"This mod does not match your game version (missing: {string.Join(", ", missing)}).";
             Log.Warn(Broken);
         }
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        ActionHooks.Apply(HarmonyInstance);
+        Log.Info($"action hooks: {ActionHooks.Count} actions in {sw.ElapsedMilliseconds} ms");
     }
 
     public override void OnUpdate()
