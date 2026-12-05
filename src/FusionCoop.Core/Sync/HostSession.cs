@@ -37,6 +37,19 @@ public sealed class HostSession
         _password = password;
         _hostPlants = hostPlants;
         _arbiter = new ActionArbiter(g, new SunBank(g), _ids);
+        _hostId = lobby.Players.FirstOrDefault()?.Id ?? 0;
+    }
+
+    readonly byte _hostId;
+    double _now;
+
+    /// <summary>The friends' cursors (the host's own is not in here).</summary>
+    public CursorBoard Cursors { get; } = new();
+
+    /// <summary>The host's own mouse: sent to everyone when it moved (at most 15 times a second).</summary>
+    public void SendCursor(double now, float x, float y, byte held, int heldType)
+    {
+        if (Cursors.Next(now, _hostId, x, y, held, heldType) is { } c) _net.Broadcast(c);
     }
 
     public Lobby Lobby { get; }
@@ -206,7 +219,9 @@ public sealed class HostSession
 
     public void Tick(double now, float dt)
     {
+        _now = now;
         while (_net.TryReceive(out var e)) Handle(e);
+        Cursors.DropStale(now);
         if (!InLevel) return;
 
         DiffLawn();
@@ -236,6 +251,7 @@ public sealed class HostSession
             case NetEvent.Disconnected:
                 if (_connToPlayer.Remove(e.ConnId, out var gone))
                 {
+                    Cursors.Forget(gone);
                     string name = Lobby.Players.FirstOrDefault(p => p.Id == gone)?.Name ?? $"Player {gone}";
                     Lobby.Remove(gone);
                     _net.Broadcast(Lobby.ToMessage());
@@ -267,6 +283,11 @@ public sealed class HostSession
                 break;
             case Leave:
                 _net.Kick(e.ConnId, "You left the party.");
+                break;
+            case Cursor c:
+                var stamped = c with { PlayerId = pid }; // a friend can only move its own cursor
+                Cursors.Update(stamped, _now);
+                _net.Broadcast(stamped, except: e.ConnId);
                 break;
         }
     }

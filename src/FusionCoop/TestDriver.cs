@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using FusionCoop.Core.Protocol;
 using FusionCoop.Core.Sync;
 using FusionCoop.Game;
 using FusionCoop.Hooks;
@@ -30,7 +31,7 @@ internal static class TestDriver
             {
                 _lastLog = now;
                 var b = Mod.Bridge;
-                Log.Info($"[test] {role} t={now:F0} plants={Count(b.PlantGrid())} zombies={b.ZombieCount} sun={b.Sun} fp={LawnFingerprint.Of(b):X16} outOfSync={Mod.Join?.OutOfSync} speed={Time.timeScale} wave={Board.Instance?.theWave} hits={GameBridge.Hits} pops={GameBridge.Pops} flash={GameBridge.LastFlash:F2}");
+                Log.Info($"[test] {role} t={now:F0} plants={Count(b.PlantGrid())} zombies={b.ZombieCount} sun={b.Sun} fp={LawnFingerprint.Of(b):X16} outOfSync={Mod.Join?.OutOfSync} speed={Time.timeScale} wave={Board.Instance?.theWave} hits={GameBridge.Hits} pops={GameBridge.Pops} flash={GameBridge.LastFlash:F2} cursors={(Mod.Host?.Cursors ?? Mod.Join?.Cursors)?.All.Count}");
                 Log.Info($"[test] {role} zombies: {b.DumpZombies()}");
             }
         }
@@ -108,6 +109,25 @@ internal static class TestDriver
                 Log.Info($"[test] joiner asked for a jalapeno at 7,{lane}");
                 _bombs++; _nextBomb = now + 20; break;
         }
+    }
+
+    /// <summary>Tests have no mouse: each player's cursor circles the lawn holding something different.</summary>
+    internal static bool ScriptedCursor(double now, out float x, out float y, out byte held, out int heldType)
+    {
+        x = y = 0; held = CursorHeld.None; heldType = 0;
+        string role = Prefs.AutoTest.Value;
+        if (role != "host" && role != "join") return false;
+        int me = role == "host" ? 0 : Mod.Join?.PlayerId ?? 1;
+        double a = now * 0.8 + me * 2.1;
+        x = (float)(1.5 + 2.5 * Math.Cos(a));
+        y = (float)(0.3 + 1.6 * Math.Sin(a));
+        (held, heldType) = me switch
+        {
+            0 => (CursorHeld.Hammer, 0),
+            1 => (CursorHeld.Plant, (int)PlantType.SnowPeaShooter),
+            _ => (CursorHeld.Shovel, 0),
+        };
+        return true;
     }
 
     static int Count<T>(System.Collections.Generic.IEnumerable<T> e) { int n = 0; foreach (var _ in e) n++; return n; }

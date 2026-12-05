@@ -49,7 +49,9 @@ public readonly record struct Snapshot(uint Seq, EntityState[] Changed) : IMessa
 public readonly record struct Fingerprint(uint Seq, ulong Hash) : IMessage { public MessageType Type => MessageType.Fingerprint; }
 public readonly record struct ResyncReq(uint LastSeq) : IMessage { public MessageType Type => MessageType.ResyncReq; }
 public readonly record struct Resync(uint Seq, int Sun, PlantCell[] Plants, ZombieCell[] Zombies) : IMessage { public MessageType Type => MessageType.Resync; }
-public readonly record struct Cursor(byte PlayerId, ushort X, ushort Y) : IMessage { public MessageType Type => MessageType.Cursor; }
+/// <summary>A player's mouse in packed world units and what it holds (<see cref="CursorHeld"/>; HeldType: the plant type).</summary>
+public readonly record struct Cursor(byte PlayerId, ushort X, ushort Y, byte Held = CursorHeld.None, int HeldType = 0) : IMessage { public MessageType Type => MessageType.Cursor; }
+public static class CursorHeld { public const byte None = 0, Plant = 1, Shovel = 2, Glove = 3, Hammer = 4; }
 public readonly record struct Leave(byte PlayerId) : IMessage { public MessageType Type => MessageType.Leave; }
 public readonly record struct HostPlants(int[] PlantIds) : IMessage { public MessageType Type => MessageType.HostPlants; }
 /// <summary>A plant appeared in the host's game (any cause: a player, a fusion, a Sun-shroom growing up). Joiners create exactly this.</summary>

@@ -442,6 +442,51 @@ public class SessionTests
     }
 
     [Fact]
+    public void Cursors_reach_everyone_else_with_what_they_hold()
+    {
+        var h = InLevel();
+        var (a, b) = (h.Joiners[0], h.Joiners[1]);
+        a.SendCursor(h.Now, 3.5f, 1.25f, CursorHeld.Plant, 1034);   // holding a Snow Pea card
+        h.Host.SendCursor(h.Now, -2f, 0.5f, CursorHeld.Shovel, 0);
+        h.Run(0.1);
+        var seenByHost = h.Host.Cursors.All[a.PlayerId];
+        Assert.Equal((CursorHeld.Plant, 1034), (seenByHost.Held, seenByHost.HeldType));
+        Assert.Equal(3.5f, seenByHost.X, 2);
+        Assert.Equal(1.25f, b.Cursors.All[a.PlayerId].Y, 2);           // relayed to the other friend
+        Assert.Equal(CursorHeld.Shovel, a.Cursors.All[0].Held);         // the host's cursor (player 0)
+        Assert.False(a.Cursors.All.ContainsKey(a.PlayerId));            // nobody sees their own twice
+        Assert.False(h.Host.Cursors.All.ContainsKey(0));
+    }
+
+    [Fact]
+    public void Cursor_goes_out_when_it_moves_at_most_15_times_a_second_and_once_a_second_anyway()
+    {
+        var c = new CursorBoard();
+        Assert.NotNull(c.Next(0, 1, 1f, 1f, 0, 0));
+        Assert.Null(c.Next(0.01, 1, 2f, 1f, 0, 0));       // too soon
+        Assert.NotNull(c.Next(0.07, 1, 2f, 1f, 0, 0));    // moved
+        Assert.Null(c.Next(0.5, 1, 2f, 1f, 0, 0));        // still
+        Assert.NotNull(c.Next(1.1, 1, 2f, 1f, 0, 0));     // still there
+    }
+
+    [Fact]
+    public void Cursors_of_players_who_go_quiet_or_leave_disappear()
+    {
+        var h = InLevel();
+        var (a, b) = (h.Joiners[0], h.Joiners[1]);
+        a.SendCursor(h.Now, 1, 1, 0, 0);
+        b.SendCursor(h.Now, 2, 2, 0, 0);
+        h.Run(0.2);
+        Assert.True(b.Cursors.All.ContainsKey(a.PlayerId));
+        h.DropJoiner(1);                                   // b leaves: gone for the host and for a
+        h.Run(0.2);
+        Assert.False(h.Host.Cursors.All.ContainsKey(b.PlayerId));
+        Assert.False(a.Cursors.All.ContainsKey(b.PlayerId));
+        h.Run(CursorBoard.StaleAfter + 0.5);              // a's window lost the mouse: no more cursors from it
+        Assert.False(h.Host.Cursors.All.ContainsKey(a.PlayerId));
+    }
+
+    [Fact]
     public void Wave_cues_play_on_every_screen()
     {
         var h = InLevel();

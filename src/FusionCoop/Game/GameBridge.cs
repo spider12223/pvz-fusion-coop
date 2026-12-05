@@ -413,23 +413,39 @@ internal sealed class GameBridge : IGameBridge
         switch (kind)
         {
             case EntityKind.Plant when _plants.Remove(handle, out var p) && p != null: KillPlant(p, how); break;
-            case EntityKind.Zombie when _zombies.Remove(handle, out var z) && z != null: KillZombie(z, how); break;
+            case EntityKind.Zombie when (_zombies.Remove(handle, out var z) && z != null) || (z = FindZombie(handle)) != null: KillZombie(z, how); break;
+            case EntityKind.Zombie: Log.Warn($"[death] no zombie for handle {handle} (how {how})"); break;
             case EntityKind.Sun when _suns.Remove(handle, out var s) && s != null: s.Die(); break;
             case EntityKind.Bullet when _bullets.Remove(handle, out var b) && b != null && !b.dying: b.Die(); break;
         }
     }
 
+    /// <summary>A zombie no longer listed by ReadEntities (dying here already): look it up on the board.</summary>
+    Zombie? FindZombie(int handle)
+    {
+        if (Board.Instance == null) return null;
+        foreach (var z in Board.Instance.zombieArray)
+            if (z != null && HandleOf(z) == handle) return z;
+        return null;
+    }
+
+    static bool Dying(Zombie z) => z.theStatus == ZombieStatus.Dying;
+
     /// <summary>
-    /// On a joiner, local damage can put a zombie into the Dying state while its Die is blocked; calling Die
-    /// again then leaves it on the board. RemoveFromLink (only ever called by Die) takes it off the list for good.
+    /// The host's zombie started dying: so does this one, with its own death animation, and the game takes it off
+    /// the board when that ends, as on the host. Only a zombie that was already dying here (its own death started
+    /// and Die was blocked) ignores Die: that one is taken off the board here.
     /// </summary>
     static void KillZombie(Zombie z, int how)
     {
+        bool wasDying = Dying(z);
         if (how != 0) Log.Debug($"[death] zombie {z.theZombieType} dies as on the host (how {how})");
         if (how == Ash) Safe("ash", () => { z.ForceCarred(PlantType.Nothing); return 0; }, 0); // the ash effect, as on the host
         z.Die(how == Ash ? 0 : how);
-        if (z == null || Board.Instance == null || !Board.Instance.zombieArray.Contains(z)) return;
+        if (z == null || !wasDying || Board.Instance == null || !Board.Instance.zombieArray.Contains(z)) return;
+        Log.Info($"[death] {z.theZombieType} was already dying here: taken off the board");
         z.RemoveFromLink();
+        Board.Instance.zombieArray.Remove(z); // Destroy only lands at the end of the frame
         UnityEngine.Object.Destroy(z.gameObject);
     }
 
@@ -456,7 +472,9 @@ internal sealed class GameBridge : IGameBridge
         }
         foreach (var z in board.zombieArray)
         {
-            if (z == null || z.isPreview) continue; // a zombie mid-death is still on the board until Die removes it
+            // a dying zombie is still on the board for its death animation, but it no longer counts: its death is
+            // announced when it starts, so every screen plays it together
+            if (z == null || z.isPreview || Dying(z)) continue;
             int h = HandleOf(z);
             _zombies[h] = z;
             var pos = z.transform.position;
@@ -515,6 +533,8 @@ internal sealed class GameBridge : IGameBridge
             var pos = z.transform.position;
             z.transform.position = new Vector3(x, y, pos.z);
             long mine = z.theHealth;
+            // At 0 this game would start the zombie's death by itself, blocked halfway: the host's Died kills it.
+            if (hp < 1) hp = 1;
             // the host's damage, replayed the game's way so arms and heads drop the same
             if (hp < mine && hp > 0) Safe("body damage", () => { z.BodyTakeDamage((int)Math.Min(mine - hp, int.MaxValue)); return 0; }, 0);
             if (z.theHealth != hp) z.theHealth = hp;
@@ -548,7 +568,7 @@ internal sealed class GameBridge : IGameBridge
             var board = Board.Instance;
             if (board == null) return 0;
             int n = 0;
-            foreach (var z in board.zombieArray) if (z != null && !z.isPreview) n++;
+            foreach (var z in board.zombieArray) if (z != null && !z.isPreview && !Dying(z)) n++;
             return n;
         }
     }

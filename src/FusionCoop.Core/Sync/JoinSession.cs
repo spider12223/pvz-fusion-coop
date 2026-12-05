@@ -80,6 +80,15 @@ public sealed class JoinSession
 
     public void SetReady(bool ready) => _net.Send(new Ready(PlayerId, ready));
 
+    /// <summary>Everyone else's cursors (relayed by the host).</summary>
+    public CursorBoard Cursors { get; } = new();
+
+    /// <summary>This player's mouse: sent to the host when it moved (at most 15 times a second).</summary>
+    public void SendCursor(double now, float x, float y, byte held, int heldType)
+    {
+        if (_welcomed && Cursors.Next(now, PlayerId, x, y, held, heldType) is { } c) _net.Send(c);
+    }
+
     public void Leave()
     {
         _rejected = true; // leaving on purpose: no "host left" notice
@@ -116,6 +125,7 @@ public sealed class JoinSession
             if (e.Event == NetEvent.Disconnected) { OnDisconnected(); return; }
             if (e.Msg != null) Handle(e.Msg);
         }
+        Cursors.DropStale(now);
         if (InLevel) _smooth.Tick(dt, _g);
     }
 
@@ -139,7 +149,13 @@ public sealed class JoinSession
         {
             case Welcome w: PlayerId = w.PlayerId; Color = w.Color; _welcomed = true; break;
             case Reject r: _rejected = true; Notice?.Invoke(r.Reason); break;
-            case LobbyState s: Players = s.Players; break;
+            case LobbyState s:
+                Players = s.Players;
+                foreach (var id in Cursors.All.Keys.Where(id => !s.Players.Any(p => p.Id == id)).ToList()) Cursors.Forget(id);
+                break;
+            case Cursor c:
+                if (c.PlayerId != PlayerId) Cursors.Update(c, _now);
+                break;
             case HostPlants hp: HostPlants = hp.PlantIds; break;
             case ForceStart: BattleStarted?.Invoke(); break;
             case LevelEnter l: EnterLevel(l); break;

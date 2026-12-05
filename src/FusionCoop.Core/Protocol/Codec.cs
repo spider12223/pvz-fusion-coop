@@ -51,7 +51,7 @@ public static class Codec
         MessageType.Fingerprint => 4 + 8,
         MessageType.ResyncReq => 4,
         MessageType.Resync => 4 + 4 + 2 + MaxResyncPlants * PlantCellSize + 2 + MaxResyncZombies * ZombieCellSize,
-        MessageType.Cursor => 1 + 2 + 2,
+        MessageType.Cursor => 1 + 2 + 2 + 1 + 4,
         MessageType.Leave => 1,
         MessageType.HostPlants => 2 + MaxHostPlants * 4,
         MessageType.PlantSpawned => 4 + 2 + 4 + 1 + 1,
@@ -143,7 +143,7 @@ public static class Codec
                 w.U16((ushort)Cap(x.Zombies.Length, MaxResyncZombies));
                 foreach (var z in x.Zombies) { w.U16(z.NetId); w.I32(z.ZombieType); w.U8(z.Row); w.U16(z.X); w.I64(z.Hp); }
                 break;
-            case Cursor x: w.U8(x.PlayerId); w.U16(x.X); w.U16(x.Y); break;
+            case Cursor x: w.U8(x.PlayerId); w.U16(x.X); w.U16(x.Y); w.U8(x.Held); w.I32(x.HeldType); break;
             case Leave x: w.U8(x.PlayerId); break;
             case HostPlants x:
                 w.U16((ushort)Cap(x.PlantIds.Length, MaxHostPlants));
@@ -202,7 +202,7 @@ public static class Codec
             MessageType.Resync => new Resync(r.U32(), r.I32(),
                 r.Array(r.U16(), MaxResyncPlants, (ref Reader q) => new PlantCell(q.U16(), q.I32(), q.U8(), q.U8(), q.I64())),
                 r.Array(r.U16(), MaxResyncZombies, (ref Reader q) => new ZombieCell(q.U16(), q.I32(), q.U8(), q.U16(), q.I64()))),
-            MessageType.Cursor => new Cursor(r.U8(), r.U16(), r.U16()),
+            MessageType.Cursor => new Cursor(r.U8(), r.U16(), r.U16(), r.U8(), r.I32()),
             MessageType.Leave => new Leave(r.U8()),
             MessageType.HostPlants => new HostPlants(r.Array(r.U16(), MaxHostPlants, (ref Reader q) => q.I32())),
             MessageType.PlantSpawned => new PlantSpawned(r.U32(), r.U16(), r.I32(), r.U8(), r.U8()),
