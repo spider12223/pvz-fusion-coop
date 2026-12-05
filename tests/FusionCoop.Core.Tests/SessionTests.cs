@@ -184,6 +184,20 @@ public class SessionTests
     }
 
     [Fact]
+    public void Host_ordered_death_does_not_let_the_joiners_game_spawn_extras()
+    {
+        var h = InLevel();
+        foreach (var g in h.JoinGames.Append(h.HostGame)) g.DropSunOnZombieDeath = true;
+        int z = h.HostGame.SpawnZombie(3, 1, 8);
+        h.Run(0.2);
+        h.HostGame.Kill(EntityKind.Zombie, z);     // the host's zombie dies and drops one sun there
+        h.Run(0.3);
+        int hostSuns = h.HostGame.Entities.Values.Count(e => e.Kind == EntityKind.Sun);
+        Assert.Equal(1, hostSuns);
+        Assert.All(h.JoinGames, g => Assert.Equal(hostSuns, g.Entities.Values.Count(e => e.Kind == EntityKind.Sun)));
+    }
+
+    [Fact]
     public void Refused_request_changes_nothing()
     {
         var h = InLevel(delayMs: 100);

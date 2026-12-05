@@ -20,6 +20,8 @@ public sealed class FakeGameBridge : IGameBridge
     public Func<bool>? SpawnGate;
     /// <summary>When set and false, removing plants/zombies is blocked (what the mod's death patch does on joiners).</summary>
     public Func<bool>? DeathGate;
+    /// <summary>Like many Fusion zombies: dying drops a sun.</summary>
+    public bool DropSunOnZombieDeath;
     bool DeathBlocked => DeathGate != null && !DeathGate();
     public readonly List<string> Log = new();
 
@@ -105,6 +107,7 @@ public sealed class FakeGameBridge : IGameBridge
     {
         if (!_ents.TryGetValue(handle, out var e) || e.Kind != kind) return;
         if (kind != EntityKind.Sun && DeathBlocked) return;
+        if (kind == EntityKind.Zombie && DropSunOnZombieDeath) SpawnSun(e.X, e.Y, 25);
         if (kind == EntityKind.Plant && e.Col >= 0 && _cellHandle[e.Col, e.Row] == handle) _cell[e.Col, e.Row] = -1;
         _ents.Remove(handle);
     }

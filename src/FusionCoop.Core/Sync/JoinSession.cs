@@ -19,7 +19,9 @@ public sealed class JoinSession
     readonly NetIds _ids = new();
     readonly Smoother _smooth = new();
     readonly List<(int handle, EntityKind kind, float x, float y, long hp)> _read = new();
-    bool _hostCommand, _rejected, _welcomed;
+    // Each is true only while doing that one thing for the host, so side effects of it (a dying zombie's sun drop)
+    // are still blocked; the host announces those itself.
+    bool _spawnCmd, _deathCmd, _endCmd, _rejected, _welcomed;
     uint _nextTag;
     double _now, _lastResyncReq = double.NegativeInfinity;
 
@@ -40,9 +42,9 @@ public sealed class JoinSession
     public bool OutOfSync { get; private set; }
 
     // Read by the game patches: during a level the joiner's game may not do these by itself.
-    public bool AllowLocalSpawn => !InLevel || _hostCommand;
-    public bool AllowLocalDeath => !InLevel || _hostCommand;
-    public bool AllowLocalLevelEnd => !InLevel || _hostCommand;
+    public bool AllowLocalSpawn => !InLevel || _spawnCmd;
+    public bool AllowLocalDeath => !InLevel || _deathCmd;
+    public bool AllowLocalLevelEnd => !InLevel || _endCmd;
     public bool AllowSave => false;
 
     public event Action<string>? Notice;
@@ -91,14 +93,21 @@ public sealed class JoinSession
         if (InLevel) _smooth.Tick(dt, _g);
     }
 
-    void Handle(IMessage m)
+    int Spawn(Func<int> make)
     {
-        _hostCommand = true; // everything below was ordered by the host
-        try { HandleHostMessage(m); }
-        finally { _hostCommand = false; }
+        _spawnCmd = true;
+        try { return make(); }
+        finally { _spawnCmd = false; }
     }
 
-    void HandleHostMessage(IMessage m)
+    void Kill(EntityKind kind, int handle)
+    {
+        _deathCmd = true;
+        try { _g.Kill(kind, handle); }
+        finally { _deathCmd = false; }
+    }
+
+    void Handle(IMessage m)
     {
         switch (m)
         {
@@ -111,22 +120,22 @@ public sealed class JoinSession
             case Applied a:
                 // Plants and deaths arrive as their own messages; a collected sun is only announced here.
                 if (a.Kind != ActionKind.CollectSun) break;
-                if (InLevel && _ids.TryHandle(a.NetId, out var sun)) _g.Kill(EntityKind.Sun, sun);
+                if (InLevel && _ids.TryHandle(a.NetId, out var sun)) Kill(EntityKind.Sun, sun);
                 _ids.Forget(a.NetId);
                 break;
             case Rejected r: Log?.Invoke($"request {r.ClientTag} refused"); break;
             case SunTotal s: _g.Sun = s.Sun; break;
             case PlantSpawned p:
-                if (InLevel) Bind(p.NetId, _g.SpawnPlant(p.PlantType, p.Col, p.Row), $"plant {p.PlantType} at {p.Col},{p.Row}");
+                if (InLevel) Bind(p.NetId, Spawn(() => _g.SpawnPlant(p.PlantType, p.Col, p.Row)), $"plant {p.PlantType} at {p.Col},{p.Row}");
                 break;
             case ZombieSpawned z:
-                if (InLevel) Bind(z.NetId, _g.SpawnZombie(z.ZombieType, z.Row, Quant.Unpack(z.X)), $"zombie {z.ZombieType}");
+                if (InLevel) Bind(z.NetId, Spawn(() => _g.SpawnZombie(z.ZombieType, z.Row, Quant.Unpack(z.X))), $"zombie {z.ZombieType}");
                 break;
             case SunDropped s:
-                if (InLevel) Bind(s.NetId, _g.SpawnSun(Quant.Unpack(s.X), Quant.Unpack(s.Y), s.Value), null);
+                if (InLevel) Bind(s.NetId, Spawn(() => _g.SpawnSun(Quant.Unpack(s.X), Quant.Unpack(s.Y), s.Value)), null);
                 break;
             case Died d:
-                if (_ids.TryHandle(d.NetId, out var dh)) _g.Kill((EntityKind)d.EntityKind, dh);
+                if (_ids.TryHandle(d.NetId, out var dh)) Kill((EntityKind)d.EntityKind, dh);
                 _ids.Forget(d.NetId);
                 break;
             case Snapshot s:
@@ -136,8 +145,10 @@ public sealed class JoinSession
             case Fingerprint f: CheckFingerprint(f); break;
             case Resync r: ApplyResync(r); break;
             case LevelEnd l:
+                _endCmd = true;
+                try { _g.EndLevel(l.Won); }
+                finally { _endCmd = false; }
                 InLevel = false;
-                _g.EndLevel(l.Won);
                 break;
         }
     }
@@ -177,7 +188,7 @@ public sealed class JoinSession
         foreach (var (h, kind, _, _, _) in _read)
         {
             if (kind == EntityKind.Sun) { if (_ids.TryNetId(h, out var sid)) keep.Bind(sid, h); continue; }
-            _g.Kill(kind, h);
+            Kill(kind, h);
         }
         _ids.Clear();
         foreach (var (h, _, _, _, _) in _read) if (keep.TryNetId(h, out var sid)) _ids.Bind(sid, h);
@@ -185,14 +196,14 @@ public sealed class JoinSession
 
         foreach (var p in r.Plants)
         {
-            int h = _g.SpawnPlant(p.PlantType, p.Col, p.Row);
+            int h = Spawn(() => _g.SpawnPlant(p.PlantType, p.Col, p.Row));
             if (h < 0) continue;
             _ids.Bind(p.NetId, h);
             SetHp(h, p.Hp);
         }
         foreach (var z in r.Zombies)
         {
-            int h = _g.SpawnZombie(z.ZombieType, z.Row, Quant.Unpack(z.X));
+            int h = Spawn(() => _g.SpawnZombie(z.ZombieType, z.Row, Quant.Unpack(z.X)));
             if (h < 0) continue;
             _ids.Bind(z.NetId, h);
             SetHp(h, z.Hp);
