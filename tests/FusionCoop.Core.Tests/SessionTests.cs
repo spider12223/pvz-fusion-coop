@@ -372,6 +372,15 @@ public class SessionTests
     }
 
     [Fact]
+    public void Host_mower_start_starts_the_same_lane_mower_for_everyone()
+    {
+        var h = InLevel();
+        h.Host.OnMowerStarted(3);   // a zombie reached the host's house in lane 3
+        h.Run(0.1);
+        Assert.All(h.JoinGames, g => Assert.Equal(new[] { 3 }, g.MowersStarted));
+    }
+
+    [Fact]
     public void Smoother_reports_how_fast_it_moves_things()
     {
         var g = new FakeGameBridge();

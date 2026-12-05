@@ -109,11 +109,22 @@ public sealed class Mod : MelonMod
 
     public override void OnApplicationQuit() => Leave(null);
 
+    static readonly HashSet<int> _mowersAnnounced = new();
+
+    /// <summary>The host's mower in this lane just started (by contact or by StartMove): tell everyone once.</summary>
+    internal static void OnHostMowerStarted(int row)
+    {
+        if (Host is not { InLevel: true } h || !_mowersAnnounced.Add(row)) return;
+        Log.Debug($"[mower] host lane {row} started");
+        h.OnMowerStarted(row);
+    }
+
     /// <summary>EnterGame postfix: the host's game just built a level board.</summary>
     internal static void OnHostEnteredLevel()
     {
         if (Host == null || Bridge.CurrentLevel is not { } lvl) return;
         Bridge.ResetHandles();
+        _mowersAnnounced.Clear();
         Bridge.LevelSpeed = lvl.Speed;
         if (!Host.StartLevel(lvl)) Bridge.ReturnToMenu();
     }

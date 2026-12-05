@@ -67,6 +67,8 @@ public interface IGameBridge
     bool TryReadArmor(int handle, out int first, out int second);
     /// <summary>Joiner: bring a zombie's armor to the host's values the game's own way (damage replayed, so it cracks and falls the same).</summary>
     void ApplyArmor(int handle, int first, int second);
+    /// <summary>Joiner: start this lane's lawn mower because the host's did. False if there is none (or it already went).</summary>
+    bool StartMower(int row);
     void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into);
     void ApplyCorrection(int handle, float x, float y, long hp);
     IEnumerable<(int col, int row, int plantType)> PlantGrid();

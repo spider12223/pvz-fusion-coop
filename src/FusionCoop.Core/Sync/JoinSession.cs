@@ -175,6 +175,9 @@ public sealed class JoinSession
                 foreach (var a in au.Entries)
                     if (_ids.TryHandle(a.NetId, out var armorHandle)) _g.ApplyArmor(armorHandle, a.First, a.Second);
                 break;
+            case MowerStarted ms:
+                if (InLevel && !_g.StartMower(ms.Row)) Log?.Invoke($"no mower to start in lane {ms.Row}");
+                break;
             case SpeedChange sc:
                 if (InLevel && sc.Speed > 0) _g.SetSpeed(sc.Speed);
                 break;

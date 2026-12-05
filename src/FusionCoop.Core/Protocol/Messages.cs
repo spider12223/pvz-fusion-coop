@@ -67,4 +67,6 @@ public readonly record struct AnimSnapshot(uint Seq, AnimEntry[] Entries) : IMes
 public readonly record struct ArmorEntry(ushort NetId, int First, int Second);
 /// <summary>Armor that changed on the host since the last update; joiners replay the damage so the armor looks the same.</summary>
 public readonly record struct ArmorUpdate(uint Seq, ArmorEntry[] Entries) : IMessage { public MessageType Type => MessageType.ArmorUpdate; }
+/// <summary>The host's lawn mower in this lane started; joiners start theirs (they never start one by contact themselves).</summary>
+public readonly record struct MowerStarted(uint Seq, byte Row) : IMessage { public MessageType Type => MessageType.MowerStarted; }
 public readonly record struct PlantSpawned(uint Seq, ushort NetId, int PlantType, byte Col, byte Row) : IMessage { public MessageType Type => MessageType.PlantSpawned; }

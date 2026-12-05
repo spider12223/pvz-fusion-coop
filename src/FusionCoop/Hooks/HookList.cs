@@ -46,6 +46,11 @@ public static class HookList
         new("Il2Cpp.Plant", "Die", "DieReason"),
         new("Il2Cpp.Plant", "Crashed", "int", "int", "Zombie"),
         new("Il2Cpp.SaveInfo", "SavePlayerData"),
+        new("Il2Cpp.Mower", "OnTriggerStay2D"),
+        new("Il2Cpp.Mower", "StartMove"),
+        new("Il2Cpp.Mower", "started"),
+        new("Il2Cpp.Mower", "theMowerRow"),
+        new("Il2Cpp.Board", "mowerArray"),
         // patched: level flow, speed, card select
         new("Il2Cpp.UIMgr", "EnterGame", "LevelType", "int", "int", "string"),
         new("Il2Cpp.Lawnf", "SetAward", "Board", "Vector2", "bool", "bool"),

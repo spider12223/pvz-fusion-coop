@@ -55,6 +55,7 @@ public static class Codec
         MessageType.SpeedChange => 4 + 4,
         MessageType.AnimSnapshot => 4 + 2 + MaxAnimEntries * (2 + 4 + 2 + 2),
         MessageType.ArmorUpdate => 4 + 2 + MaxArmorEntries * (2 + 4 + 4),
+        MessageType.MowerStarted => 4 + 1,
         MessageType.BulletSpawned => 4 + 2 + 4 + 1 + 1 + 2 + 2 + 4 + 4 + 4 + 4 + 2 + 1,
         _ => throw new ArgumentOutOfRangeException(nameof(t)),
     };
@@ -94,6 +95,7 @@ public static class Codec
                 w.U32(x.Seq); w.U16((ushort)Cap(x.Entries.Length, MaxAnimEntries));
                 foreach (var a in x.Entries) { w.U16(a.NetId); w.I32(a.StateHash); w.U16(a.Phase); w.U16(a.SpeedX100); }
                 break;
+            case MowerStarted x: w.U32(x.Seq); w.U8(x.Row); break;
             case ArmorUpdate x:
                 w.U32(x.Seq); w.U16((ushort)Cap(x.Entries.Length, MaxArmorEntries));
                 foreach (var a in x.Entries) { w.U16(a.NetId); w.I32(a.First); w.I32(a.Second); }
@@ -155,6 +157,7 @@ public static class Codec
             MessageType.EntityAction => new EntityAction(r.U32(), r.U16(), r.U16()),
             MessageType.SpeedChange => new SpeedChange(r.U32(), r.F32()),
             MessageType.AnimSnapshot => new AnimSnapshot(r.U32(), r.Array(r.U16(), MaxAnimEntries, (ref Reader q) => new AnimEntry(q.U16(), q.I32(), q.U16(), q.U16()))),
+            MessageType.MowerStarted => new MowerStarted(r.U32(), r.U8()),
             MessageType.ArmorUpdate => new ArmorUpdate(r.U32(), r.Array(r.U16(), MaxArmorEntries, (ref Reader q) => new ArmorEntry(q.U16(), q.I32(), q.I32()))),
             MessageType.LevelEnd => new LevelEnd(r.U32(), r.Bool()),
             MessageType.Snapshot => new Snapshot(r.U32(), r.Array(r.U16(), MaxSnapshotEntities,

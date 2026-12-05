@@ -135,6 +135,38 @@ internal static class SelfMadePlantPatch
     }
 }
 
+// ---- lawn mowers: only the host's start by contact; joiners start theirs when the host's did ----
+
+[HarmonyPatch(typeof(Mower), "OnTriggerStay2D")]
+internal static class MowerContactPatch
+{
+    static bool Prefix(Mower __instance, out bool __state)
+    {
+        __state = __instance.started;
+        return !Party.JoinerInLevel; // a joiner's zombie touching its mower changes nothing; the host decides
+    }
+
+    static void Postfix(Mower __instance, bool __state)
+    {
+        if (!__state && __instance.started) Mod.OnHostMowerStarted(__instance.theMowerRow);
+    }
+}
+
+[HarmonyPatch(typeof(Mower), nameof(Mower.StartMove))]
+internal static class MowerStartPatch
+{
+    static bool Prefix(Mower __instance, out bool __state)
+    {
+        __state = __instance.started;
+        return !Party.JoinerInLevel || GameBridge.ActingForHost;
+    }
+
+    static void Postfix(Mower __instance, bool __state)
+    {
+        if (!__state && __instance.started) Mod.OnHostMowerStarted(__instance.theMowerRow);
+    }
+}
+
 [HarmonyPatch(typeof(SaveInfo), nameof(SaveInfo.SavePlayerData))]
 internal static class SavePatch
 {

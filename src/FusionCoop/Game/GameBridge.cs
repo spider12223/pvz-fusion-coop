@@ -51,6 +51,22 @@ internal sealed class GameBridge : IGameBridge
         a.Play(anim.StateHash, 0, anim.NormalizedTime);
     }
 
+    /// <summary>Joiner: start this lane's mower because the host's started (its own contact never starts it).</summary>
+    public bool StartMower(int row) => Safe(nameof(StartMower), () =>
+    {
+        var board = Board.Instance;
+        if (board == null) return false;
+        foreach (var m in board.mowerArray)
+        {
+            if (m == null || m.started || m.theMowerRow != row) continue;
+            ActingForHost = true;
+            try { m.StartMove(); }
+            finally { ActingForHost = false; }
+            return true;
+        }
+        return false;
+    }, false);
+
     public bool TryReadArmor(int handle, out int first, out int second)
     {
         first = second = 0;

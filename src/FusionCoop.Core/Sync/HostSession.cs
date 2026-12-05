@@ -134,6 +134,14 @@ public sealed class HostSession
         _net.Broadcast(new EntityAction(_arbiter.NextSeq(), id, (ushort)actionId));
     }
 
+    /// <summary>The host's lawn mower in this lane started: everyone's does.</summary>
+    public void OnMowerStarted(int row)
+    {
+        if (!InLevel || row < 0 || row > 255) return;
+        _net.Broadcast(new MowerStarted(_arbiter.NextSeq(), (byte)row));
+        Log?.Invoke($"mower started in lane {row}");
+    }
+
     /// <summary>The host changed the game speed during the level: everyone follows.</summary>
     public void OnSpeedChanged(float speed)
     {

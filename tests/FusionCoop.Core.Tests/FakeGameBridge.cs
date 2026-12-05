@@ -24,6 +24,9 @@ public sealed class FakeGameBridge : IGameBridge
     /// <summary>Zombie armor: (first: helmet/cone/bucket, second: door/newspaper).</summary>
     public readonly Dictionary<int, (int first, int second)> Armor = new();
     public readonly List<(int handle, int first, int second)> ArmorApplied = new();
+    /// <summary>Lanes whose lawn mower has started.</summary>
+    public readonly List<int> MowersStarted = new();
+    public bool StartMower(int row) { if (MowersStarted.Contains(row)) return false; MowersStarted.Add(row); return true; }
     public bool TryReadArmor(int handle, out int first, out int second)
     {
         (first, second) = Armor.TryGetValue(handle, out var a) ? a : (0, 0);
