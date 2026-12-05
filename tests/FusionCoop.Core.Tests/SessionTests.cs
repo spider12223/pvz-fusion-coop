@@ -245,6 +245,56 @@ public class SessionTests
     }
 
     [Fact]
+    public void Joiners_replay_the_hosts_death_reason()
+    {
+        var h = InLevel();
+        int z = h.HostGame.SpawnZombie(3, 1, 8);
+        int p = h.HostGame.Place(1, 0, 1);
+        h.Run(0.2);
+        h.HostGame.DeathReasons[z] = 2;   // e.g. burned to ash
+        h.HostGame.DeathReasons[p] = 13;  // e.g. crushed
+        h.HostGame.Kill(EntityKind.Zombie, z);
+        h.HostGame.Kill(EntityKind.Plant, p);
+        h.Run(0.2);
+        foreach (var g in h.JoinGames)
+        {
+            Assert.Contains(g.Kills, k => k.how == 2);
+            Assert.Contains(g.Kills, k => k.how == 13);
+            Assert.Equal(0, g.ZombieCount);
+        }
+    }
+
+    [Fact]
+    public void Host_action_runs_on_every_joiners_copy()
+    {
+        var h = InLevel();
+        int doom = h.HostGame.Place(11, 4, 2);
+        h.Run(0.2);
+        h.Host.OnAction(doom, 3);          // the host's Doom-shroom reached its explode frame
+        h.Run(0.2);
+        foreach (var g in h.JoinGames)
+        {
+            int copy = g.CellHandle(4, 2);
+            Assert.Equal(new[] { (copy, 3) }, g.Actions);
+            Assert.False(g.TryLocalAction(copy, 3)); // the joiner's own animation can't trigger it
+        }
+    }
+
+    [Fact]
+    public void Suns_spawn_with_the_hosts_setcoin_arguments()
+    {
+        var h = InLevel();
+        h.HostGame.SpawnSun(new SunInfo(X: 3.5f, Y: 4f, Value: 50, Col: 2, Row: 3, ItemType: 1, MoveType: 2, FreeSet: true));
+        h.Run(0.2);
+        foreach (var g in h.JoinGames)
+        {
+            var s = g.Entities.Values.Single(e => e.Kind == EntityKind.Sun).Sun;
+            Assert.Equal((2, 3, 1, 2, true, 50), (s.Col, s.Row, s.ItemType, s.MoveType, s.FreeSet, s.Value));
+            Assert.Equal(3.5f, s.X, 2);
+        }
+    }
+
+    [Fact]
     public void Refused_request_changes_nothing()
     {
         var h = InLevel(delayMs: 100);

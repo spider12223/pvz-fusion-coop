@@ -50,6 +50,7 @@ public sealed class LoopbackHarness
         var s = new JoinSession(jt, game, new Hello(Handshake.Protocol, modHash, game.GameVersion, name, password));
         game.SpawnGate = () => s.AllowLocalSpawn;
         game.DeathGate = () => s.AllowLocalDeath;
+        game.ActionGate = () => s.AllowLocalAction;
         var notes = new List<string>();
         s.Notice += notes.Add;
         JoinGames.Add(game);

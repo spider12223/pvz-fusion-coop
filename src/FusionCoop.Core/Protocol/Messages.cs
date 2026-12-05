@@ -39,8 +39,10 @@ public readonly record struct Applied(uint Seq, byte PlayerId, byte Kind, ushort
 public readonly record struct Rejected(uint ClientTag, int Refund) : IMessage { public MessageType Type => MessageType.Rejected; }
 public readonly record struct SunTotal(uint Seq, int Sun) : IMessage { public MessageType Type => MessageType.SunTotal; }
 public readonly record struct ZombieSpawned(uint Seq, ushort NetId, int ZombieType, byte Row, ushort X) : IMessage { public MessageType Type => MessageType.ZombieSpawned; }
-public readonly record struct Died(uint Seq, byte EntityKind, ushort NetId) : IMessage { public MessageType Type => MessageType.Died; }
-public readonly record struct SunDropped(uint Seq, ushort NetId, ushort X, ushort Y, int Value) : IMessage { public MessageType Type => MessageType.SunDropped; }
+/// <summary>An entity left the host's lawn. How = the game's own death reason (burned, crushed, mixed...), replayed by joiners.</summary>
+public readonly record struct Died(uint Seq, byte EntityKind, ushort NetId, int How) : IMessage { public MessageType Type => MessageType.Died; }
+/// <summary>A sun the host's game made, with the exact arguments its CreateItem.SetCoin call used.</summary>
+public readonly record struct SunDropped(uint Seq, ushort NetId, ushort X, ushort Y, int Value, byte Col, byte Row, int ItemType, int MoveType, bool FreeSet) : IMessage { public MessageType Type => MessageType.SunDropped; }
 public readonly record struct LevelEnd(uint Seq, bool Won) : IMessage { public MessageType Type => MessageType.LevelEnd; }
 public readonly record struct Snapshot(uint Seq, EntityState[] Changed) : IMessage { public MessageType Type => MessageType.Snapshot; }
 public readonly record struct Fingerprint(uint Seq, ulong Hash) : IMessage { public MessageType Type => MessageType.Fingerprint; }
@@ -53,4 +55,6 @@ public readonly record struct HostPlants(int[] PlantIds) : IMessage { public Mes
 /// <summary>A bullet fired in the host's game, with what joiners need to fly it the same way. TargetNetId 0 = none.</summary>
 public readonly record struct BulletSpawned(uint Seq, ushort NetId, int BulletType, byte Row, byte MoveWay, ushort X, ushort Y,
     float MoveSpeed, float NormalSpeed, float TrackSpeed, int Damage, ushort TargetNetId, bool FromZombie) : IMessage { public MessageType Type => MessageType.BulletSpawned; }
+/// <summary>The host's plant or zombie ran a one-off action (an explosion animation event); joiners run it on their copy.</summary>
+public readonly record struct EntityAction(uint Seq, ushort NetId, ushort ActionId) : IMessage { public MessageType Type => MessageType.EntityAction; }
 public readonly record struct PlantSpawned(uint Seq, ushort NetId, int PlantType, byte Col, byte Row) : IMessage { public MessageType Type => MessageType.PlantSpawned; }

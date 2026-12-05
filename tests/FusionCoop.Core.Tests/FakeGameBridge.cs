@@ -30,7 +30,40 @@ public sealed class FakeGameBridge : IGameBridge
     readonly Dictionary<int, Ent> _ents = new();
     int _nextHandle = 1;
 
-    public sealed class Ent { public EntityKind Kind; public float X, Y; public long Hp; public int Type; public int Col = -1, Row = -1; public int Value; public BulletInfo Bullet; }
+    public sealed class Ent { public EntityKind Kind; public float X, Y; public long Hp; public int Type; public int Col = -1, Row = -1; public int Value; public BulletInfo Bullet; public SunInfo Sun; }
+
+    /// <summary>Death reasons the host's "game" recorded, by handle (what HowDied reports).</summary>
+    public readonly Dictionary<int, int> DeathReasons = new();
+    /// <summary>Every Kill this game received: (handle, how).</summary>
+    public readonly List<(int handle, int how)> Kills = new();
+    /// <summary>Every action this game ran: (handle, actionId).</summary>
+    public readonly List<(int handle, int action)> Actions = new();
+    /// <summary>When set and false, the game's own actions (an explosion animation event) are blocked.</summary>
+    public Func<bool>? ActionGate;
+
+    /// <summary>The fake's "plant" reaching its explode frame by itself.</summary>
+    public bool TryLocalAction(int handle, int actionId)
+    {
+        if (ActionGate != null && !ActionGate()) return false;
+        return RunAction(handle, actionId);
+    }
+
+    public bool RunAction(int handle, int actionId)
+    {
+        if (!_ents.ContainsKey(handle)) return false;
+        Actions.Add((handle, actionId));
+        return true;
+    }
+
+    public int HowDied(int handle) => DeathReasons.TryGetValue(handle, out var how) ? how : 0;
+
+    public bool TryDescribeSun(int handle, out SunInfo info)
+    {
+        info = default;
+        if (!_ents.TryGetValue(handle, out var e) || e.Kind != EntityKind.Sun) return false;
+        info = e.Sun with { X = e.X, Y = e.Y, Value = e.Value };
+        return true;
+    }
 
     /// <summary>A bullet the fake's own "plants" fire (on a joiner this is blocked like any self-made spawn).</summary>
     public int FireBullet(in BulletInfo b)
@@ -114,16 +147,21 @@ public sealed class FakeGameBridge : IGameBridge
         return h;
     }
 
-    public int SpawnSun(float x, float y, int value)
+    public int SpawnSun(float x, float y, int value) => SpawnSun(new SunInfo(x, y, value, 0, 0, 0, 0, false));
+
+    public int SpawnSun(in SunInfo s)
     {
         if (SpawnGate != null && !SpawnGate()) return -1;
         int h = _nextHandle++;
-        _ents[h] = new Ent { Kind = EntityKind.Sun, X = x, Y = y, Value = value };
+        _ents[h] = new Ent { Kind = EntityKind.Sun, X = s.X, Y = s.Y, Value = s.Value, Sun = s };
         return h;
     }
 
-    public void Kill(EntityKind kind, int handle)
+    public void Kill(EntityKind kind, int handle) => Kill(kind, handle, 0);
+
+    public void Kill(EntityKind kind, int handle, int how)
     {
+        Kills.Add((handle, how));
         if (!_ents.TryGetValue(handle, out var e) || e.Kind != kind) return;
         if (kind != EntityKind.Sun && DeathBlocked) return;
         if (kind == EntityKind.Zombie && DropSunOnZombieDeath) SpawnSun(e.X, e.Y, 25);

@@ -38,8 +38,8 @@ public static class Codec
         MessageType.Rejected => 4 + 4,
         MessageType.SunTotal => 4 + 4,
         MessageType.ZombieSpawned => 4 + 2 + 4 + 1 + 2,
-        MessageType.Died => 4 + 1 + 2,
-        MessageType.SunDropped => 4 + 2 + 2 + 2 + 4,
+        MessageType.Died => 4 + 1 + 2 + 4,
+        MessageType.SunDropped => 4 + 2 + 2 + 2 + 4 + 1 + 1 + 4 + 4 + 1,
         MessageType.LevelEnd => 4 + 1,
         MessageType.Snapshot => 4 + 2 + MaxSnapshotEntities * EntitySize,
         MessageType.Fingerprint => 4 + 8,
@@ -49,6 +49,7 @@ public static class Codec
         MessageType.Leave => 1,
         MessageType.HostPlants => 2 + MaxHostPlants * 4,
         MessageType.PlantSpawned => 4 + 2 + 4 + 1 + 1,
+        MessageType.EntityAction => 4 + 2 + 2,
         MessageType.BulletSpawned => 4 + 2 + 4 + 1 + 1 + 2 + 2 + 4 + 4 + 4 + 4 + 2 + 1,
         _ => throw new ArgumentOutOfRangeException(nameof(t)),
     };
@@ -76,8 +77,12 @@ public static class Codec
             case Rejected x: w.U32(x.ClientTag); w.I32(x.Refund); break;
             case SunTotal x: w.U32(x.Seq); w.I32(x.Sun); break;
             case ZombieSpawned x: w.U32(x.Seq); w.U16(x.NetId); w.I32(x.ZombieType); w.U8(x.Row); w.U16(x.X); break;
-            case Died x: w.U32(x.Seq); w.U8(x.EntityKind); w.U16(x.NetId); break;
-            case SunDropped x: w.U32(x.Seq); w.U16(x.NetId); w.U16(x.X); w.U16(x.Y); w.I32(x.Value); break;
+            case Died x: w.U32(x.Seq); w.U8(x.EntityKind); w.U16(x.NetId); w.I32(x.How); break;
+            case SunDropped x:
+                w.U32(x.Seq); w.U16(x.NetId); w.U16(x.X); w.U16(x.Y); w.I32(x.Value);
+                w.U8(x.Col); w.U8(x.Row); w.I32(x.ItemType); w.I32(x.MoveType); w.Bool(x.FreeSet);
+                break;
+            case EntityAction x: w.U32(x.Seq); w.U16(x.NetId); w.U16(x.ActionId); break;
             case LevelEnd x: w.U32(x.Seq); w.Bool(x.Won); break;
             case Snapshot x:
                 w.U32(x.Seq); w.U16((ushort)Cap(x.Changed.Length, MaxSnapshotEntities));
@@ -129,8 +134,9 @@ public static class Codec
             MessageType.Rejected => new Rejected(r.U32(), r.I32()),
             MessageType.SunTotal => new SunTotal(r.U32(), r.I32()),
             MessageType.ZombieSpawned => new ZombieSpawned(r.U32(), r.U16(), r.I32(), r.U8(), r.U16()),
-            MessageType.Died => new Died(r.U32(), r.U8(), r.U16()),
-            MessageType.SunDropped => new SunDropped(r.U32(), r.U16(), r.U16(), r.U16(), r.I32()),
+            MessageType.Died => new Died(r.U32(), r.U8(), r.U16(), r.I32()),
+            MessageType.SunDropped => new SunDropped(r.U32(), r.U16(), r.U16(), r.U16(), r.I32(), r.U8(), r.U8(), r.I32(), r.I32(), r.Bool()),
+            MessageType.EntityAction => new EntityAction(r.U32(), r.U16(), r.U16()),
             MessageType.LevelEnd => new LevelEnd(r.U32(), r.Bool()),
             MessageType.Snapshot => new Snapshot(r.U32(), r.Array(r.U16(), MaxSnapshotEntities,
                 (ref Reader q) => new EntityState { NetId = q.U16(), Kind = (EntityKind)q.U8(), X = q.U16(), Y = q.U16(), Hp = q.I64() })),

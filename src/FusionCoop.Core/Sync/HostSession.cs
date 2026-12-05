@@ -111,6 +111,20 @@ public sealed class HostSession
         return true;
     }
 
+    /// <summary>
+    /// The host's game ran a one-off action on an entity (an explosion animation event): joiners run it too.
+    /// An entity not announced yet (made this very frame) is skipped: joiners don't have it.
+    /// </summary>
+    public void OnAction(int handle, int actionId)
+    {
+        if (!InLevel || !_ids.TryNetId(handle, out var id) || !_alive.ContainsKey(id))
+        {
+            Log?.Invoke($"action {actionId} on unannounced handle {handle} skipped");
+            return;
+        }
+        _net.Broadcast(new EntityAction(_arbiter.NextSeq(), id, (ushort)actionId));
+    }
+
     public void Tick(double now, float dt)
     {
         while (_net.TryReceive(out var e)) Handle(e);
@@ -219,9 +233,10 @@ public sealed class HostSession
         foreach (var id in _gone)
         {
             var kind = _alive[id].kind;
+            int how = _ids.TryHandle(id, out var gh) ? _g.HowDied(gh) : 0;
             _alive.Remove(id);
             _ids.Forget(id);
-            _net.Broadcast(new Died(_arbiter.NextSeq(), (byte)kind, id));
+            _net.Broadcast(new Died(_arbiter.NextSeq(), (byte)kind, id, how));
         }
         foreach (var (handle, kind, x, y, _) in _read)
             if (!_ids.TryNetId(handle, out var id) || !_alive.ContainsKey(id)) Register(handle, kind, broadcast: true, x, y);
@@ -239,7 +254,9 @@ public sealed class HostSession
                 _net.Broadcast(new ZombieSpawned(_arbiter.NextSeq(), id, d.type, (byte)Math.Max(0, d.row), Quant.Pack(x)));
                 break;
             case EntityKind.Sun:
-                _net.Broadcast(new SunDropped(_arbiter.NextSeq(), id, Quant.Pack(x), Quant.Pack(y), d.type));
+                var s = _g.TryDescribeSun(handle, out var si) ? si : new SunInfo(x, y, d.type, 0, 0, 0, 0, false);
+                _net.Broadcast(new SunDropped(_arbiter.NextSeq(), id, Quant.Pack(s.X), Quant.Pack(s.Y), s.Value,
+                    (byte)Math.Clamp(s.Col, 0, 255), (byte)Math.Clamp(s.Row, 0, 255), s.ItemType, s.MoveType, s.FreeSet));
                 break;
             case EntityKind.Bullet:
                 if (!_g.TryDescribeBullet(handle, out var b)) break;

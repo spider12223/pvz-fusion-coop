@@ -28,8 +28,8 @@ public class CodecTests
         new Rejected(77, 150),
         new SunTotal(11, 9990),
         new ZombieSpawned(12, 502, 33, 5, 61000),
-        new Died(13, (byte)EntityKind.Plant, 501),
-        new SunDropped(14, 903, 100, 200, 25),
+        new Died(13, (byte)EntityKind.Plant, 501, 7),
+        new SunDropped(14, 903, 100, 200, 25, 3, 2, 1, 2, true),
         new LevelEnd(15, true),
         new Snapshot(16, new[] { Ent(1), Ent(2) }),
         new Fingerprint(17, 0xDEADBEEFCAFEF00DUL),
@@ -40,6 +40,7 @@ public class CodecTests
         new HostPlants(new[] { 0, 1, 2, 1042 }),
         new PlantSpawned(19, 503, 1042, 4, 2),
         new BulletSpawned(20, 600, 3, 2, 1, 12000, 34000, 5.5f, 6f, 0f, 20, 77, false),
+        new EntityAction(21, 601, 12),
     }.Select(m => new object[] { m });
 
     // The largest legal sample per message type.
@@ -60,8 +61,8 @@ public class CodecTests
         new Rejected(uint.MaxValue, int.MaxValue),
         new SunTotal(uint.MaxValue, int.MaxValue),
         new ZombieSpawned(uint.MaxValue, ushort.MaxValue, int.MaxValue, 255, ushort.MaxValue),
-        new Died(uint.MaxValue, 255, ushort.MaxValue),
-        new SunDropped(uint.MaxValue, ushort.MaxValue, ushort.MaxValue, ushort.MaxValue, int.MaxValue),
+        new Died(uint.MaxValue, 255, ushort.MaxValue, int.MaxValue),
+        new SunDropped(uint.MaxValue, ushort.MaxValue, ushort.MaxValue, ushort.MaxValue, int.MaxValue, 255, 255, int.MaxValue, int.MaxValue, true),
         new LevelEnd(uint.MaxValue, true),
         new Snapshot(uint.MaxValue, Enumerable.Range(0, Codec.MaxSnapshotEntities).Select(i => Ent((ushort)i)).ToArray()),
         new Fingerprint(uint.MaxValue, ulong.MaxValue),
@@ -74,6 +75,7 @@ public class CodecTests
         new HostPlants(Enumerable.Range(0, Codec.MaxHostPlants).ToArray()),
         new PlantSpawned(uint.MaxValue, ushort.MaxValue, int.MaxValue, 255, 255),
         new BulletSpawned(uint.MaxValue, ushort.MaxValue, int.MaxValue, 255, 255, ushort.MaxValue, ushort.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue, int.MaxValue, ushort.MaxValue, true),
+        new EntityAction(uint.MaxValue, ushort.MaxValue, ushort.MaxValue),
     }.Select(m => new object[] { m });
 
     [Fact]

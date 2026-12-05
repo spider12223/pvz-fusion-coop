@@ -23,8 +23,11 @@ public class StackedLawnTests
         public bool Shovel(int col, int row) => false;
         public int CollectSun(int handle) => -1;
         public int SpawnZombie(int zombieType, int row, float x) => -1;
-        public int SpawnSun(float x, float y, int value) => -1;
-        public void Kill(EntityKind kind, int handle) { }
+        public int SpawnSun(in SunInfo s) => -1;
+        public void Kill(EntityKind kind, int handle, int how) { }
+        public int HowDied(int handle) => 0;
+        public bool TryDescribeSun(int handle, out SunInfo s) { s = default; return false; }
+        public bool RunAction(int handle, int actionId) => false;
         public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into) => into.Clear();
         public void ApplyCorrection(int handle, float x, float y, long hp) { }
         public int SpawnPlant(int plantType, int col, int row) => -1;

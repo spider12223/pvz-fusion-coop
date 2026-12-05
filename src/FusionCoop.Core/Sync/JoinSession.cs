@@ -21,7 +21,7 @@ public sealed class JoinSession
     readonly List<(int handle, EntityKind kind, float x, float y, long hp)> _read = new();
     // Each is true only while doing that one thing for the host, so side effects of it (a dying zombie's sun drop)
     // are still blocked; the host announces those itself.
-    bool _spawnCmd, _deathCmd, _endCmd, _rejected, _welcomed;
+    bool _spawnCmd, _deathCmd, _endCmd, _actionCmd, _rejected, _welcomed;
     uint _nextTag;
     double _now, _lastResyncReq = double.NegativeInfinity;
 
@@ -55,6 +55,8 @@ public sealed class JoinSession
     public bool AllowLocalSpawn => !InLevel || _spawnCmd;
     public bool AllowLocalDeath => !InLevel || _deathCmd;
     public bool AllowLocalLevelEnd => !InLevel || _endCmd;
+    /// <summary>One-off actions (explosions) run only when the host's copy ran them.</summary>
+    public bool AllowLocalAction => !InLevel || _actionCmd;
     public bool AllowSave => false;
 
     public event Action<string>? Notice;
@@ -110,10 +112,10 @@ public sealed class JoinSession
         finally { _spawnCmd = false; }
     }
 
-    void Kill(EntityKind kind, int handle)
+    void Kill(EntityKind kind, int handle, int how = 0)
     {
         _deathCmd = true;
-        try { _g.Kill(kind, handle); }
+        try { _g.Kill(kind, handle, how); }
         finally { _deathCmd = false; }
     }
 
@@ -149,10 +151,20 @@ public sealed class JoinSession
                 Bind(b.NetId, Spawn(() => _g.SpawnBullet(info)), null); // bullets are short-lived: a miss is not worth a resync
                 break;
             case SunDropped s:
-                if (InLevel) Bind(s.NetId, Spawn(() => _g.SpawnSun(Quant.Unpack(s.X), Quant.Unpack(s.Y), s.Value)), null);
+                if (InLevel)
+                {
+                    var dropped = new SunInfo(Quant.Unpack(s.X), Quant.Unpack(s.Y), s.Value, s.Col, s.Row, s.ItemType, s.MoveType, s.FreeSet);
+                    Bind(s.NetId, Spawn(() => _g.SpawnSun(dropped)), null);
+                }
+                break;
+            case EntityAction a:
+                if (!InLevel || !_ids.TryHandle(a.NetId, out var ah)) break;
+                _actionCmd = true;
+                try { if (!_g.RunAction(ah, a.ActionId)) Log?.Invoke($"action {a.ActionId} could not run on {a.NetId}"); }
+                finally { _actionCmd = false; }
                 break;
             case Died d:
-                if (_ids.TryHandle(d.NetId, out var dh)) Kill((EntityKind)d.EntityKind, dh);
+                if (_ids.TryHandle(d.NetId, out var dh)) Kill((EntityKind)d.EntityKind, dh, d.How);
                 _ids.Forget(d.NetId);
                 break;
             case Snapshot s:

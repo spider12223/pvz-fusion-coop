@@ -4,6 +4,9 @@ namespace FusionCoop.Core.Sync;
 
 public readonly record struct LevelInfo(int LevelType, int LevelNumber, int Seed, float Speed, byte[] WaveBlob);
 
+/// <summary>A sun as the host's game made it: position, value and the exact SetCoin arguments.</summary>
+public readonly record struct SunInfo(float X, float Y, int Value, int Col, int Row, int ItemType, int MoveType, bool FreeSet);
+
 /// <summary>Everything needed to fly a bullet the same way in every game. TargetHandle -1 = no homing target.</summary>
 public readonly record struct BulletInfo(int Type, int Row, int MoveWay, float X, float Y, float MoveSpeed, float NormalSpeed,
     float TrackSpeed, int Damage, int TargetHandle, bool FromZombie);
@@ -34,13 +37,19 @@ public interface IGameBridge
     int CollectSun(int handle);
     /// <summary>Joiner: create a zombie because the host said so.</summary>
     int SpawnZombie(int zombieType, int row, float x);
-    int SpawnSun(float x, float y, int value);
+    int SpawnSun(in SunInfo sun);
+    bool TryDescribeSun(int handle, out SunInfo sun);
     /// <summary>Joiner: create exactly this plant type (no fusion, no sun) because the host's game made it. -1 if it can't.</summary>
     int SpawnPlant(int plantType, int col, int row);
     /// <summary>Joiner: fire exactly this bullet because the host's game fired it. -1 if it can't.</summary>
     int SpawnBullet(in BulletInfo bullet);
     bool TryDescribeBullet(int handle, out BulletInfo bullet);
-    void Kill(EntityKind kind, int handle);
+    /// <summary>Removes it the way the host's copy went: how = the game's death reason (see <see cref="HowDied"/>).</summary>
+    void Kill(EntityKind kind, int handle, int how);
+    /// <summary>Host: how this entity died (its death reason), recorded when it died. 0 = normal.</summary>
+    int HowDied(int handle);
+    /// <summary>Joiner: run the one-off action the host's copy ran (an explosion). False if this game can't.</summary>
+    bool RunAction(int handle, int actionId);
     void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into);
     void ApplyCorrection(int handle, float x, float y, long hp);
     IEnumerable<(int col, int row, int plantType)> PlantGrid();
