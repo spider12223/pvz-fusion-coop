@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>Holo</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Holo.hologatling" LogicalName="Holo.hologatling" />
+    <EmbeddedResource Include="Holo.holodouble" LogicalName="Holo.holodouble" />
+    <EmbeddedResource Include="Holo.holopeashooter" LogicalName="Holo.holopeashooter" />
+    <EmbeddedResource Include="Holo.holosplit" LogicalName="Holo.holosplit" />
+  </ItemGroup>
+</Project>

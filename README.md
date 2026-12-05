@@ -68,6 +68,9 @@ after several minutes.
 
 ## Build
 
+Working on the project? Start with [docs/HANDOFF.md](docs/HANDOFF.md): dev setup, building the community pack,
+testing, releases, the porting pipeline and the known pitfalls.
+
 - `src/FusionCoop.Core`: networking, protocol and sync (no game references), tested by `tests/` (`dotnet test`).
 - `src/FusionCoop`: the MelonLoader mod. Set `GamePath` in `Directory.Build.props` to a 4.2 install with MelonLoader.
 - `src/LanguageShim`: tells Fusion+ to use English on the already-English 4.2 build.

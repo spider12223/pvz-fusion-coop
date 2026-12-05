@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>Puni</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Puni.puni" LogicalName="Puni.puni" />
+    <EmbeddedResource Include="Puni.punii" LogicalName="Puni.punii" />
+    <EmbeddedResource Include="Puni.puniii" LogicalName="Puni.puniii" />
+    <EmbeddedResource Include="Puni.puniiii" LogicalName="Puni.puniiii" />
+    <EmbeddedResource Include="Puni.puniiiii" LogicalName="Puni.puniiiii" />
+  </ItemGroup>
+</Project>

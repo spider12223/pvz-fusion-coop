@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>SuperNuclearGatling</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="SuperNuclearGatling.superexplodegatling" LogicalName="SuperNuclearGatling.superexplodegatling" />
+    <EmbeddedResource Include="SuperNuclearGatling.skin_2026" LogicalName="SuperNuclearGatling.skin_2026" />
+  </ItemGroup>
+</Project>

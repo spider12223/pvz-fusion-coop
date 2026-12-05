@@ -5,3 +5,6 @@ obj/
 .vs/
 TestResults/
 artifacts/
+# dev tool output and translation work files
+tools/dev/out/
+community/tools/english/batches/

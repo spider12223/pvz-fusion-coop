@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>Creeper</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Creeper.creeper" LogicalName="Creeper.creeper" />
+    <EmbeddedResource Include="Creeper.skin_2045" LogicalName="Creeper.skin_2045" />
+  </ItemGroup>
+</Project>

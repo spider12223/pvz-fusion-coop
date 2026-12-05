@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>ChaosDoom.BepInEx</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="chaosdoom" LogicalName="chaosdoom" />
+    <EmbeddedResource Include="theftfiredoom" LogicalName="theftfiredoom" />
+  </ItemGroup>
+</Project>

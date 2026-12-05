@@ -1,0 +1,25 @@
+<Project>
+  <!-- Build settings for MengxiLib and every community mod. GamePath comes from the repo's Directory.Build.props:
+       a PvZ Fusion 4.2 folder with MelonLoader and CustomizeLib.MelonLoader installed, started once (so MelonLoader has
+       generated MelonLoader\Il2CppAssemblies). -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- decompiled code: no nullable annotations, explicit usings -->
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <NoWarn>$(NoWarn);CS0618;CS0108;CS0114;CS0162;CS0168;CS0219;CS0414;CS0649;CS8632</NoWarn>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GamePath)\MelonLoader\net6\MelonLoader.dll" Private="false" />
+    <Reference Include="$(GamePath)\MelonLoader\net6\0Harmony.dll" Private="false" />
+    <Reference Include="$(GamePath)\MelonLoader\net6\Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(GamePath)\MelonLoader\net6\Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(GamePath)\MelonLoader\Il2CppAssemblies\*.dll" Private="false" />
+    <Reference Include="$(GamePath)\Mods\CustomizeLib.MelonLoader.dll" Private="false" />
+  </ItemGroup>
+</Project>

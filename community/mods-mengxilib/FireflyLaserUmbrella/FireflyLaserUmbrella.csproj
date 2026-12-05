@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>FireflyLaserUmbrella</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="fireflylaserumbrella" LogicalName="fireflylaserumbrella" />
+    <EmbeddedResource Include="laserumbrellaballline" LogicalName="laserumbrellaballline" />
+  </ItemGroup>
+</Project>

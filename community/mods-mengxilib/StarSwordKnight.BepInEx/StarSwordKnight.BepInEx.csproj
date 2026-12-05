@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>StarSwordKnight.BepInEx</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.body.png" LogicalName="StarSwordKnight.assets.parts.body.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.energy_blast.png" LogicalName="StarSwordKnight.assets.parts.energy_blast.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.hair_left.png" LogicalName="StarSwordKnight.assets.parts.hair_left.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.hulu.png" LogicalName="StarSwordKnight.assets.parts.hulu.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.jian.png" LogicalName="StarSwordKnight.assets.parts.jian.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.jianqiao.png" LogicalName="StarSwordKnight.assets.parts.jianqiao.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.jian_crush.png" LogicalName="StarSwordKnight.assets.parts.jian_crush.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.jian_light.png" LogicalName="StarSwordKnight.assets.parts.jian_light.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.jian_sheath.png" LogicalName="StarSwordKnight.assets.parts.jian_sheath.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.part01.png" LogicalName="StarSwordKnight.assets.parts.part01.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.part02.png" LogicalName="StarSwordKnight.assets.parts.part02.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.part03.png" LogicalName="StarSwordKnight.assets.parts.part03.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.part04.png" LogicalName="StarSwordKnight.assets.parts.part04.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.part05.png" LogicalName="StarSwordKnight.assets.parts.part05.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.part06.png" LogicalName="StarSwordKnight.assets.parts.part06.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.part09.png" LogicalName="StarSwordKnight.assets.parts.part09.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.part13.png" LogicalName="StarSwordKnight.assets.parts.part13.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.star_full.png" LogicalName="StarSwordKnight.assets.parts.star_full.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.parts.yupei.png" LogicalName="StarSwordKnight.assets.parts.yupei.png" />
+    <EmbeddedResource Include="StarSwordKnight.assets.sounds.slash.wav" LogicalName="StarSwordKnight.assets.sounds.slash.wav" />
+  </ItemGroup>
+</Project>

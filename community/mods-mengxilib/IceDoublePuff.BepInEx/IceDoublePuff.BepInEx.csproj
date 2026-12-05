@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>IceDoublePuff.BepInEx</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="IceDoublePuff.BepInEx.icedoublepuff" LogicalName="IceDoublePuff.BepInEx.icedoublepuff" />
+    <EmbeddedResource Include="IceDoublePuff.BepInEx.icesplitpuff" LogicalName="IceDoublePuff.BepInEx.icesplitpuff" />
+  </ItemGroup>
+</Project>

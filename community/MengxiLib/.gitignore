@@ -1,0 +1,11 @@
+# Only sources and project files are tracked. Embedded resources (asset bundles, sounds) are restored into the
+# project folders by tools/resx --restore from the built mod DLLs; see docs/HANDOFF.md.
+*
+!*/
+!*.cs
+!*.csproj
+!Directory.Build.props
+!.gitignore
+# build output
+bin/
+obj/

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>UltimateIronGargantuar.BepInEx</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.damageshadow" LogicalName="UltimateIronGargantuar.BepInEx.damageshadow" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.ironguardzombie" LogicalName="UltimateIronGargantuar.BepInEx.ironguardzombie" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.ironguardzombiepreview" LogicalName="UltimateIronGargantuar.BepInEx.ironguardzombiepreview" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.ironlaser" LogicalName="UltimateIronGargantuar.BepInEx.ironlaser" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.laserfire" LogicalName="UltimateIronGargantuar.BepInEx.laserfire" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.laservoice1" LogicalName="UltimateIronGargantuar.BepInEx.laservoice1" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.laservoice2" LogicalName="UltimateIronGargantuar.BepInEx.laservoice2" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.lightning" LogicalName="UltimateIronGargantuar.BepInEx.lightning" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.shield" LogicalName="UltimateIronGargantuar.BepInEx.shield" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.ultimateironpreview" LogicalName="UltimateIronGargantuar.BepInEx.ultimateironpreview" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.ultimateironzombie" LogicalName="UltimateIronGargantuar.BepInEx.ultimateironzombie" />
+    <EmbeddedResource Include="UltimateIronGargantuar.BepInEx.zombieflag1" LogicalName="UltimateIronGargantuar.BepInEx.zombieflag1" />
+  </ItemGroup>
+</Project>

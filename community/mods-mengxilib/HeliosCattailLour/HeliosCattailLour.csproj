@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>HeliosCattailLour</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="HeliosCattailLour_BepInEx.helioscattaillour" LogicalName="HeliosCattailLour_BepInEx.helioscattaillour" />
+  </ItemGroup>
+</Project>

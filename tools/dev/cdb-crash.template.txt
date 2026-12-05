@@ -1,0 +1,15 @@
+.logopen {LOG}
+.sympath ""
+sxi bpe
+sxi wos
+sxi ld
+sxi ud
+sxi ct
+sxi et
+sxi eh
+sxi clr
+sxe -c ".echo === FIRST-CHANCE AV ===; .exr -1; r; kv 40; gc" av
+sxe -c ".echo === FAIL FAST c0000409 ===; .exr -1; r; kv 80; ~*kn 12; q" c0000409
+sxe -c ".echo === FAIL FAST c0000602 ===; .exr -1; r; kv 80; ~*kn 12; q" c0000602
+bp ntdll!NtTerminateProcess ".if ((@rcx == 0xffffffffffffffff) | (@rcx == 0)) { .echo === NtTerminateProcess SELF ===; r rcx, rdx; kv 60; ~*kn 12; lmn; q } .else { gc }"
+g

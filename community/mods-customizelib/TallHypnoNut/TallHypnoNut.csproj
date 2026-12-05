@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>TallHypnoNut</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="TallHypnoNut.tallhypnonut" LogicalName="TallHypnoNut.tallhypnonut" />
+    <EmbeddedResource Include="TallHypnoNut.tallhypnonuts" LogicalName="TallHypnoNut.tallhypnonuts" />
+  </ItemGroup>
+</Project>

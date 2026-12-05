@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>ZhongLi</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="nulclear" LogicalName="nulclear" />
+    <EmbeddedResource Include="zhongli" LogicalName="zhongli" />
+  </ItemGroup>
+</Project>

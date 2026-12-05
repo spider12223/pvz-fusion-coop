@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>FireSuperGatling_BepInEx</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="FireSuperGatling_BepInEx.firesupergatling" LogicalName="FireSuperGatling_BepInEx.firesupergatling" />
+    <EmbeddedResource Include="FireSuperGatling_BepInEx.skin1" LogicalName="FireSuperGatling_BepInEx.skin1" />
+    <EmbeddedResource Include="FireSuperGatling_BepInEx.skin2" LogicalName="FireSuperGatling_BepInEx.skin2" />
+  </ItemGroup>
+</Project>

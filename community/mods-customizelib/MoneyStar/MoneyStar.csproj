@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>MoneyStar</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="MoneyStar.goldstar" LogicalName="MoneyStar.goldstar" />
+    <EmbeddedResource Include="MoneyStar.silverstar" LogicalName="MoneyStar.silverstar" />
+    <EmbeddedResource Include="MoneyStar.diamondstar" LogicalName="MoneyStar.diamondstar" />
+  </ItemGroup>
+</Project>

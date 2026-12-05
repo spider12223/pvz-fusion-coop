@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>WildUltimateMelon.BepInEx</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="WildUltimateMelon.BepInEx.wildultimatemelon" LogicalName="WildUltimateMelon.BepInEx.wildultimatemelon" />
+  </ItemGroup>
+</Project>

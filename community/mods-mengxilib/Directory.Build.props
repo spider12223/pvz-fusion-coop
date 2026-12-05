@@ -1,0 +1,7 @@
+<Project>
+  <!-- the community settings, plus MengxiLib (these mods were written for it) -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\MengxiLib\MengxiLib.MelonLoader.csproj" Private="false" />
+  </ItemGroup>
+</Project>

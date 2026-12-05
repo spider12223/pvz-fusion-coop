@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- References and build settings: ../Directory.Build.props. Embedded resources: restored by tools/resx in restore mode (docs/HANDOFF.md). -->
+  <PropertyGroup>
+    <AssemblyName>MoneyGatlingPea</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="MoneyGatlingPea.silvergatlingpea" LogicalName="MoneyGatlingPea.silvergatlingpea" />
+    <EmbeddedResource Include="MoneyGatlingPea.goldgatlingpea" LogicalName="MoneyGatlingPea.goldgatlingpea" />
+  </ItemGroup>
+</Project>
