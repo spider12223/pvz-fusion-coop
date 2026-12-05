@@ -39,7 +39,7 @@ internal static class TestDriver
         var h = Mod.Host;
         switch (_step)
         {
-            case 0 when h != null && h.Lobby.Players.Count >= 2: _at = now + 2; _step = 1; break;
+            case 0 when h != null && h.Lobby.Players.Count >= Prefs.TestPlayers.Value: _at = now + 2; _step = 1; break;
             case 1 when now >= _at: Log.Info("[test] host enters 0-8"); UIMgr.EnterGame(LevelType.Advanture, 8, -1, null); _at = now + 6; _step = 2; break;
             case 2 when now >= _at && h is { InLevel: true }:
                 Log.Info("[test] host starts the battle");
@@ -61,8 +61,9 @@ internal static class TestDriver
         {
             case 0 when j is { InLevel: true }: _at = now + 12; _step = 1; break;
             case 1 when now >= _at && _placed < 5:
-                j!.OnLocalPlace((int)PlantType.Peashooter, 3, _placed);
-                Log.Info($"[test] joiner asked for 3,{_placed}");
+                int col = 2 + j!.PlayerId; // each joiner plants its own column
+                j.OnLocalPlace((int)PlantType.Peashooter, col, _placed);
+                Log.Info($"[test] joiner asked for {col},{_placed}");
                 _placed++; _at = now + 4; break;
         }
     }

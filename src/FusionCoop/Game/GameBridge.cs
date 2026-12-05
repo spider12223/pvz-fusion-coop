@@ -22,6 +22,7 @@ internal sealed class GameBridge : IGameBridge
     readonly Dictionary<int, Plant> _plants = new();
     readonly Dictionary<int, Zombie> _zombies = new();
     readonly Dictionary<int, CoinSun> _suns = new();
+    readonly Dictionary<int, Bullet> _bullets = new();
     readonly Dictionary<int, int> _handleOfId = new();
     int _nextHandle;
 
@@ -58,8 +59,16 @@ internal sealed class GameBridge : IGameBridge
         _plants.Clear();
         _zombies.Clear();
         _suns.Clear();
+        _bullets.Clear();
         _handleOfId.Clear();
         _nextHandle = 0;
+    }
+
+    /// <summary>Bullets come from a pool, so one object is many bullets over time: each SetBullet starts a new handle.</summary>
+    public void OnBulletCreated(Bullet b)
+    {
+        _handleOfId.Remove(b.GetInstanceID());
+        _bullets[HandleOf(b)] = b;
     }
 
     int HandleOf(UnityEngine.Object o)
@@ -184,6 +193,7 @@ internal sealed class GameBridge : IGameBridge
             case EntityKind.Plant when _plants.Remove(handle, out var p) && p != null: p.Die(Plant.DieReason.Default); break;
             case EntityKind.Zombie when _zombies.Remove(handle, out var z) && z != null: KillZombie(z); break;
             case EntityKind.Sun when _suns.Remove(handle, out var s) && s != null: s.Die(); break;
+            case EntityKind.Bullet when _bullets.Remove(handle, out var b) && b != null && !b.dying: b.Die(); break;
         }
     }
 
@@ -222,12 +232,50 @@ internal sealed class GameBridge : IGameBridge
             var pos = z.transform.position;
             into.Add((h, EntityKind.Zombie, pos.x, pos.y, z.theHealth));
         }
+        _bullets.Clear();
+        foreach (var b in board.boardEntity.bulletArray)
+        {
+            if (b == null || b.dying) continue;
+            int h = HandleOf(b);
+            _bullets[h] = b;
+            var pos = b.transform.position;
+            into.Add((h, EntityKind.Bullet, pos.x, pos.y, b.Damage));
+        }
         PruneSuns();
         foreach (var (h, s) in _suns)
         {
             var pos = s.transform.position;
             into.Add((h, EntityKind.Sun, pos.x, pos.y, s.sunPrice));
         }
+    }
+
+    public bool TryDescribeBullet(int handle, out BulletInfo info)
+    {
+        info = default;
+        if (!_bullets.TryGetValue(handle, out var b) || b == null) return false;
+        var pos = b.transform.position;
+        var target = b.targetZombie;
+        info = new BulletInfo((int)b.theBulletType, b.theBulletRow, (int)b.MoveWay, pos.x, pos.y, b.moveSpeed, b.normalSpeed, b.trackSpeed,
+            b.Damage, target == null ? -1 : HandleOf(target), b.shootByZombie);
+        return true;
+    }
+
+    public int SpawnBullet(in BulletInfo info)
+    {
+        var copy = info;
+        return Safe(nameof(SpawnBullet), () =>
+        {
+            if (CreateBullet.Instance == null) return -1;
+            var b = CreateBullet.Instance.SetBullet(copy.X, copy.Y, copy.Row, (BulletType)copy.Type, (BulletMoveWay)copy.MoveWay, copy.FromZombie);
+            if (b == null) return -1;
+            b.moveSpeed = copy.MoveSpeed;
+            b.normalSpeed = copy.NormalSpeed;
+            b.trackSpeed = copy.TrackSpeed;
+            b.Damage = copy.Damage;
+            b.shootByZombie = copy.FromZombie;
+            if (copy.TargetHandle >= 0 && _zombies.TryGetValue(copy.TargetHandle, out var z) && z != null) b.targetZombie = z;
+            return HandleOf(b); // the SetBullet patch already gave it a fresh handle
+        }, -1);
     }
 
     public void ApplyCorrection(int handle, float x, float y, long hp)

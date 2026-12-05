@@ -74,6 +74,7 @@ public sealed class Mod : MelonMod
         FinishConnecting();
         if (_rockBtn != null && Host is { InLevel: true } waiting && waiting.Lobby.AllReady && waiting.TryStartBattle(force: false)) PressLetsRock();
         TestDriver.Tick();
+        DevStats.Tick(Time.realtimeSinceStartupAsDouble);
         double now = Time.realtimeSinceStartupAsDouble;
         if (now - _lastBeat >= 2) { _lastBeat = now; Log.Debug($"beat frame={Time.frameCount} focused={Application.isFocused} runInBackground={Application.runInBackground}"); }
         float dt = Time.unscaledDeltaTime;
@@ -93,6 +94,8 @@ public sealed class Mod : MelonMod
         // everyone keeps the level's speed (pause still sets 0)
         if (Party.InLevel && Time.timeScale > 0f && Math.Abs(Time.timeScale - Bridge.LevelSpeed) > 0.001f) Time.timeScale = Bridge.LevelSpeed;
     }
+
+    public override void OnGUI() => DevStats.Draw();
 
     public override void OnApplicationQuit() => Leave(null);
 

@@ -88,6 +88,18 @@ internal static class CoinPatch
     }
 }
 
+[HarmonyPatch(typeof(CreateBullet), nameof(CreateBullet.SetBullet))]
+internal static class BulletPatch
+{
+    static void Postfix(Bullet __result)
+    {
+        if (__result == null) return;
+        // on a joiner the plants still "shoot", but only the host's BulletSpawned may put a bullet on the lawn
+        if (Party.BlockSpawn) { __result.Die(); return; }
+        Mod.Bridge.OnBulletCreated(__result);
+    }
+}
+
 [HarmonyPatch(typeof(CreatePlant), nameof(CreatePlant.SetPlant),
     typeof(int), typeof(int), typeof(PlantType), typeof(Plant), typeof(Vector2), typeof(bool), typeof(bool), typeof(Plant), typeof(TravelRoguePlantData))]
 internal static class SelfMadePlantPatch
