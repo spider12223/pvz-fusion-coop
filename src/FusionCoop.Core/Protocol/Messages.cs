@@ -42,7 +42,8 @@ public readonly record struct ZombieSpawned(uint Seq, ushort NetId, int ZombieTy
 /// <summary>An entity left the host's lawn. How = the game's own death reason (burned, crushed, mixed...), replayed by joiners.</summary>
 public readonly record struct Died(uint Seq, byte EntityKind, ushort NetId, int How) : IMessage { public MessageType Type => MessageType.Died; }
 /// <summary>A sun the host's game made, with the exact arguments its CreateItem.SetCoin call used.</summary>
-public readonly record struct SunDropped(uint Seq, ushort NetId, ushort X, ushort Y, int Value, byte Col, byte Row, int ItemType, int MoveType, bool FreeSet) : IMessage { public MessageType Type => MessageType.SunDropped; }
+public readonly record struct SunDropped(uint Seq, ushort NetId, ushort X, ushort Y, int Value, byte Col, byte Row, int ItemType, int MoveType, bool FreeSet,
+    float VelX, float VelY, ushort StartX, ushort StartY, bool IsLand) : IMessage { public MessageType Type => MessageType.SunDropped; }
 public readonly record struct LevelEnd(uint Seq, bool Won) : IMessage { public MessageType Type => MessageType.LevelEnd; }
 public readonly record struct Snapshot(uint Seq, EntityState[] Changed) : IMessage { public MessageType Type => MessageType.Snapshot; }
 public readonly record struct Fingerprint(uint Seq, ulong Hash) : IMessage { public MessageType Type => MessageType.Fingerprint; }

@@ -254,9 +254,10 @@ public sealed class HostSession
                 _net.Broadcast(new ZombieSpawned(_arbiter.NextSeq(), id, d.type, (byte)Math.Max(0, d.row), Quant.Pack(x)));
                 break;
             case EntityKind.Sun:
-                var s = _g.TryDescribeSun(handle, out var si) ? si : new SunInfo(x, y, d.type, 0, 0, 0, 0, false);
+                var s = _g.TryDescribeSun(handle, out var si) ? si : new SunInfo(x, y, d.type, 0, 0, 0, 0, false, 0, 0, x, y, false);
                 _net.Broadcast(new SunDropped(_arbiter.NextSeq(), id, Quant.Pack(s.X), Quant.Pack(s.Y), s.Value,
-                    (byte)Math.Clamp(s.Col, 0, 255), (byte)Math.Clamp(s.Row, 0, 255), s.ItemType, s.MoveType, s.FreeSet));
+                    (byte)Math.Clamp(s.Col, 0, 255), (byte)Math.Clamp(s.Row, 0, 255), s.ItemType, s.MoveType, s.FreeSet,
+                    s.VelX, s.VelY, Quant.Pack(s.StartX), Quant.Pack(s.StartY), s.IsLand));
                 break;
             case EntityKind.Bullet:
                 if (!_g.TryDescribeBullet(handle, out var b)) break;

@@ -153,7 +153,8 @@ public sealed class JoinSession
             case SunDropped s:
                 if (InLevel)
                 {
-                    var dropped = new SunInfo(Quant.Unpack(s.X), Quant.Unpack(s.Y), s.Value, s.Col, s.Row, s.ItemType, s.MoveType, s.FreeSet);
+                    var dropped = new SunInfo(Quant.Unpack(s.X), Quant.Unpack(s.Y), s.Value, s.Col, s.Row, s.ItemType, s.MoveType, s.FreeSet,
+                        s.VelX, s.VelY, Quant.Unpack(s.StartX), Quant.Unpack(s.StartY), s.IsLand);
                     Bind(s.NetId, Spawn(() => _g.SpawnSun(dropped)), null);
                 }
                 break;

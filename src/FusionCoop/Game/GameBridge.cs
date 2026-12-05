@@ -187,6 +187,11 @@ internal sealed class GameBridge : IGameBridge
             var sun = go == null ? null : go.GetComponent<CoinSun>();
             if (sun == null) return -1;
             sun.sunPrice = a.Value;
+            var p = sun.transform.position;
+            sun.transform.position = new Vector3(a.X, a.Y, p.z);  // where the host's sun is now
+            sun.velocity = new Vector2(a.VelX, a.VelY);             // the arc its maker picked on the host
+            sun.startPosition = new Vector2(a.StartX, a.StartY);
+            sun.isLand = a.IsLand;
             return Track(sun);
         }, -1);
     }
@@ -195,7 +200,12 @@ internal sealed class GameBridge : IGameBridge
     {
         info = default;
         if (!_sunArgs.TryGetValue(handle, out var args) || !_suns.TryGetValue(handle, out var sun) || sun == null) return false;
-        info = args with { Value = sun.sunPrice };
+        var pos = sun.transform.position;
+        info = args with
+        {
+            X = pos.x, Y = pos.y, Value = sun.sunPrice,
+            VelX = sun.velocity.x, VelY = sun.velocity.y, StartX = sun.startPosition.x, StartY = sun.startPosition.y, IsLand = sun.isLand,
+        };
         return true;
     }
 
@@ -406,7 +416,7 @@ internal sealed class GameBridge : IGameBridge
         if (sun == null || !SunTypes.Contains(sun.theCoinType)) return;
         int h = HandleOf(sun);
         _suns[h] = sun;
-        _sunArgs[h] = new SunInfo(pos.x, pos.y, sun.sunPrice, col, row, itemType, moveType, freeSet);
+        _sunArgs[h] = new SunInfo(pos.x, pos.y, sun.sunPrice, col, row, itemType, moveType, freeSet, 0, 0, pos.x, pos.y, false);
     }
 
     public bool TryHandle(CoinSun sun, out int handle)

@@ -45,19 +45,24 @@ public class SnapshotTests
     }
 
     [Fact]
-    public void Interval_is_0_1s_then_0_2s_above_120_changed()
+    public void Interval_is_0_05s_up_to_40_changed_0_1s_up_to_120_then_0_2s()
     {
         var hs = Enumerable.Range(0, 10).Select(i => Zombie(i)).ToList();
         void MoveAll(List<int> list, float t) { foreach (var h in list) _g.ApplyCorrection(h, t + h * 0.01f, 0, 270); }
 
-        MoveAll(hs, 1); Assert.NotNull(_w.Next(0.0, _g, _ids));
-        MoveAll(hs, 2); Assert.Null(_w.Next(0.05, _g, _ids));
-        Assert.NotNull(_w.Next(0.10, _g, _ids));
+        MoveAll(hs, 1); Assert.NotNull(_w.Next(0.0, _g, _ids));       // 10 changed: every 0.05 s
+        MoveAll(hs, 2); Assert.Null(_w.Next(0.03, _g, _ids));
+        Assert.NotNull(_w.Next(0.05, _g, _ids));
 
-        hs.AddRange(Enumerable.Range(0, 121).Select(i => Zombie(i % 30)));
-        MoveAll(hs, 3); Assert.Equal(131, _w.Next(0.20, _g, _ids)!.Value.Changed.Length);
-        MoveAll(hs, 4); Assert.Null(_w.Next(0.30, _g, _ids));
-        Assert.NotNull(_w.Next(0.40, _g, _ids));
+        hs.AddRange(Enumerable.Range(0, 40).Select(i => Zombie(i % 30)));
+        MoveAll(hs, 3); Assert.Equal(50, _w.Next(0.10, _g, _ids)!.Value.Changed.Length); // 50 changed: every 0.1 s
+        MoveAll(hs, 4); Assert.Null(_w.Next(0.17, _g, _ids));
+        Assert.NotNull(_w.Next(0.20, _g, _ids));
+
+        hs.AddRange(Enumerable.Range(0, 81).Select(i => Zombie(i % 30)));
+        MoveAll(hs, 5); Assert.Equal(131, _w.Next(0.30, _g, _ids)!.Value.Changed.Length); // 131 changed: every 0.2 s
+        MoveAll(hs, 6); Assert.Null(_w.Next(0.40, _g, _ids));
+        Assert.NotNull(_w.Next(0.50, _g, _ids));
     }
 
     [Fact]
@@ -113,16 +118,16 @@ public class SnapshotTests
     }
 
     [Fact]
-    public void Smoother_lerps_small_error_over_0_2s()
+    public void Smoother_lerps_small_error_over_0_1s()
     {
         var sm = new Smoother();
         int h = _g.SpawnZombie(1, 0, 1f);
         sm.Target(h, 1.3f, 0);
-        sm.Tick(0.1f, _g);
+        sm.Tick(0.05f, _g);
         Assert.Equal(1.15f, _g.Entities[h].X, 3);
-        sm.Tick(0.1f, _g);
+        sm.Tick(0.05f, _g);
         Assert.Equal(1.3f, _g.Entities[h].X, 3);
-        sm.Tick(0.1f, _g);
+        sm.Tick(0.05f, _g);
         Assert.Equal(1.3f, _g.Entities[h].X, 3);
     }
 
@@ -132,9 +137,9 @@ public class SnapshotTests
         var sm = new Smoother();
         int h = _g.SpawnZombie(1, 0, 1f);
         sm.Target(h, 1.2f, 0);              // host says +0.2
-        sm.Tick(0.1f, _g);                   // half the correction applied
+        sm.Tick(0.05f, _g);                  // half the correction applied
         _g.ApplyCorrection(h, _g.Entities[h].X - 0.05f, 0, 270); // the zombie walks on its own
-        sm.Tick(0.1f, _g);
+        sm.Tick(0.05f, _g);
         Assert.Equal(1.15f, _g.Entities[h].X, 3); // 1 + 0.2 - 0.05
     }
 

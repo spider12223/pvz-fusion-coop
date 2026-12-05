@@ -4,8 +4,12 @@ namespace FusionCoop.Core.Sync;
 
 public readonly record struct LevelInfo(int LevelType, int LevelNumber, int Seed, float Speed, byte[] WaveBlob);
 
-/// <summary>A sun as the host's game made it: position, value and the exact SetCoin arguments.</summary>
-public readonly record struct SunInfo(float X, float Y, int Value, int Col, int Row, int ItemType, int MoveType, bool FreeSet);
+/// <summary>
+/// A sun as the host's game made it: position, value, the exact SetCoin arguments, and the motion its maker
+/// set right after (a sunflower's random arc), so it flies and lands the same way everywhere.
+/// </summary>
+public readonly record struct SunInfo(float X, float Y, int Value, int Col, int Row, int ItemType, int MoveType, bool FreeSet,
+    float VelX, float VelY, float StartX, float StartY, bool IsLand);
 
 /// <summary>Everything needed to fly a bullet the same way in every game. TargetHandle -1 = no homing target.</summary>
 public readonly record struct BulletInfo(int Type, int Row, int MoveWay, float X, float Y, float MoveSpeed, float NormalSpeed,

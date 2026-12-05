@@ -4,13 +4,14 @@ namespace FusionCoop.Core.Sync;
 
 /// <summary>
 /// Host: builds delta snapshots — only entities whose packed position or HP changed since they were last sent.
-/// Every 0.1 s, or 0.2 s after a snapshot with more than 120 changes. Reuses its buffers between calls.
+/// Every 0.05 s while 40 or fewer things change, 0.1 s up to 120, then 0.2 s (keeps a joiner under ~20 KB/s).
+/// Reuses its buffers between calls.
 /// The returned Snapshot has Seq 0; the session stamps it.
 /// </summary>
 public sealed class SnapshotWriter
 {
-    public const double Interval = 0.1, BusyInterval = 0.2;
-    public const int BusyThreshold = 120;
+    public const double FastInterval = 0.05, Interval = 0.1, BusyInterval = 0.2;
+    public const int FastThreshold = 40, BusyThreshold = 120;
     /// <summary>Position changes smaller than this many quanta (~0.008 world units) are not worth sending.</summary>
     const int DeadBand = 8;
 
@@ -20,7 +21,7 @@ public sealed class SnapshotWriter
     readonly Dictionary<ushort, Sent> _sent = new();
     readonly List<EntityState> _changed = new();
     readonly List<ushort> _stale = new();
-    double _last = double.NegativeInfinity, _interval = Interval;
+    double _last = double.NegativeInfinity, _interval = FastInterval;
     int _gen;
 
     /// <summary>Bullets fly the same way everywhere once fired, so they are only sent for the dev sync stats.</summary>
@@ -52,7 +53,7 @@ public sealed class SnapshotWriter
         DropGone();
         if (_changed.Count == 0) return null;
         _last = now;
-        _interval = totalChanged > BusyThreshold ? BusyInterval : Interval;
+        _interval = totalChanged > BusyThreshold ? BusyInterval : totalChanged > FastThreshold ? Interval : FastInterval;
         return new Snapshot(0, _changed.ToArray());
     }
 
@@ -61,7 +62,7 @@ public sealed class SnapshotWriter
     {
         _sent.Clear();
         _last = double.NegativeInfinity;
-        _interval = Interval;
+        _interval = FastInterval;
     }
 
     void DropGone()

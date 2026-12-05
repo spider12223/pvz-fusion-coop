@@ -147,7 +147,7 @@ public sealed class FakeGameBridge : IGameBridge
         return h;
     }
 
-    public int SpawnSun(float x, float y, int value) => SpawnSun(new SunInfo(x, y, value, 0, 0, 0, 0, false));
+    public int SpawnSun(float x, float y, int value) => SpawnSun(new SunInfo(x, y, value, 0, 0, 0, 0, false, 0, 0, x, y, false));
 
     public int SpawnSun(in SunInfo s)
     {

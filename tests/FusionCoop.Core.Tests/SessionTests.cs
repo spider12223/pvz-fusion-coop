@@ -284,13 +284,17 @@ public class SessionTests
     public void Suns_spawn_with_the_hosts_setcoin_arguments()
     {
         var h = InLevel();
-        h.HostGame.SpawnSun(new SunInfo(X: 3.5f, Y: 4f, Value: 50, Col: 2, Row: 3, ItemType: 1, MoveType: 2, FreeSet: true));
+        h.HostGame.SpawnSun(new SunInfo(X: 3.5f, Y: 4f, Value: 50, Col: 2, Row: 3, ItemType: 1, MoveType: 2, FreeSet: true,
+            VelX: 1.25f, VelY: -3.5f, StartX: 3.4f, StartY: 4.2f, IsLand: false));
         h.Run(0.2);
         foreach (var g in h.JoinGames)
         {
             var s = g.Entities.Values.Single(e => e.Kind == EntityKind.Sun).Sun;
             Assert.Equal((2, 3, 1, 2, true, 50), (s.Col, s.Row, s.ItemType, s.MoveType, s.FreeSet, s.Value));
             Assert.Equal(3.5f, s.X, 2);
+            Assert.Equal((1.25f, -3.5f), (s.VelX, s.VelY)); // the random arc the sunflower picked on the host
+            Assert.Equal(3.4f, s.StartX, 2);
+            Assert.Equal(4.2f, s.StartY, 2);
         }
     }
 

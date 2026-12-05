@@ -39,7 +39,7 @@ public static class Codec
         MessageType.SunTotal => 4 + 4,
         MessageType.ZombieSpawned => 4 + 2 + 4 + 1 + 2,
         MessageType.Died => 4 + 1 + 2 + 4,
-        MessageType.SunDropped => 4 + 2 + 2 + 2 + 4 + 1 + 1 + 4 + 4 + 1,
+        MessageType.SunDropped => 4 + 2 + 2 + 2 + 4 + 1 + 1 + 4 + 4 + 1 + 4 + 4 + 2 + 2 + 1,
         MessageType.LevelEnd => 4 + 1,
         MessageType.Snapshot => 4 + 2 + MaxSnapshotEntities * EntitySize,
         MessageType.Fingerprint => 4 + 8,
@@ -81,6 +81,7 @@ public static class Codec
             case SunDropped x:
                 w.U32(x.Seq); w.U16(x.NetId); w.U16(x.X); w.U16(x.Y); w.I32(x.Value);
                 w.U8(x.Col); w.U8(x.Row); w.I32(x.ItemType); w.I32(x.MoveType); w.Bool(x.FreeSet);
+                w.F32(x.VelX); w.F32(x.VelY); w.U16(x.StartX); w.U16(x.StartY); w.Bool(x.IsLand);
                 break;
             case EntityAction x: w.U32(x.Seq); w.U16(x.NetId); w.U16(x.ActionId); break;
             case LevelEnd x: w.U32(x.Seq); w.Bool(x.Won); break;
@@ -135,7 +136,8 @@ public static class Codec
             MessageType.SunTotal => new SunTotal(r.U32(), r.I32()),
             MessageType.ZombieSpawned => new ZombieSpawned(r.U32(), r.U16(), r.I32(), r.U8(), r.U16()),
             MessageType.Died => new Died(r.U32(), r.U8(), r.U16(), r.I32()),
-            MessageType.SunDropped => new SunDropped(r.U32(), r.U16(), r.U16(), r.U16(), r.I32(), r.U8(), r.U8(), r.I32(), r.I32(), r.Bool()),
+            MessageType.SunDropped => new SunDropped(r.U32(), r.U16(), r.U16(), r.U16(), r.I32(), r.U8(), r.U8(), r.I32(), r.I32(), r.Bool(),
+                r.F32(), r.F32(), r.U16(), r.U16(), r.Bool()),
             MessageType.EntityAction => new EntityAction(r.U32(), r.U16(), r.U16()),
             MessageType.LevelEnd => new LevelEnd(r.U32(), r.Bool()),
             MessageType.Snapshot => new Snapshot(r.U32(), r.Array(r.U16(), MaxSnapshotEntities,

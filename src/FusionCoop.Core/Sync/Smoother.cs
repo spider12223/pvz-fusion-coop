@@ -9,7 +9,7 @@ namespace FusionCoop.Core.Sync;
 /// </summary>
 public sealed class Smoother
 {
-    public const float Duration = 0.2f, SnapDistance = 0.5f;
+    public const float Duration = 0.1f, SnapDistance = 0.5f;
 
     public const long KeepHp = long.MinValue;
 
