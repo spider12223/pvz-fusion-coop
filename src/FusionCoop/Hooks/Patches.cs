@@ -69,6 +69,27 @@ internal static class WavePatch { static bool Prefix() => !Party.BlockSpawn; }
 [HarmonyPatch(typeof(BoardSpawner), nameof(BoardSpawner.SummonZombies), typeof(int))]
 internal static class SummonPatch { static bool Prefix() => !Party.BlockSpawn; }
 
+/// <summary>
+/// Catch-all: zombies made by other zombies, graves or Gargantuars' imps also go through these two. On a joiner
+/// any zombie its own game makes is taken off the board at once; only the host's ZombieSpawned may add one.
+/// </summary>
+[HarmonyPatch(typeof(CreateZombie), nameof(CreateZombie.SetZombie))]
+internal static class SelfMadeZombiePatch
+{
+    static void Postfix(Zombie __result) => Remove(__result);
+
+    internal static void Remove(Zombie z)
+    {
+        if (z == null || !Party.BlockSpawn) return;
+        Log.Debug($"[blocked] the game made a {z.theZombieType} by itself on this joiner");
+        z.RemoveFromLink();
+        UnityEngine.Object.Destroy(z.gameObject);
+    }
+}
+
+[HarmonyPatch(typeof(CreateZombie), nameof(CreateZombie.SetZombieWithMindControl))]
+internal static class SelfMadeMindZombiePatch { static void Postfix(Zombie __result) => SelfMadeZombiePatch.Remove(__result); }
+
 [HarmonyPatch(typeof(Board), "SunUpdate")]
 internal static class SkySunPatch { static bool Prefix() => !Party.BlockSpawn; }
 

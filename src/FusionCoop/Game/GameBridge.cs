@@ -42,6 +42,17 @@ internal sealed class GameBridge : IGameBridge
 
     public void SetSpeed(float speed) => LevelSpeed = speed;
 
+    public bool TryReadAnim(int handle, out AnimInfo anim)
+    {
+        anim = default;
+        Entity? e = _zombies.TryGetValue(handle, out var z) && z != null ? z : _plants.TryGetValue(handle, out var p) && p != null ? p : null;
+        var a = e == null ? null : e.anim;
+        if (a == null || !a.isActiveAndEnabled) return false;
+        var st = a.GetCurrentAnimatorStateInfo(0);
+        anim = new AnimInfo(st.fullPathHash, st.normalizedTime, a.speed);
+        return true;
+    }
+
     /// <summary>The game's fastest speed option (GameSpeedMgr.Gears), 3 if the list isn't available.</summary>
     public static float MaxGear()
     {
@@ -358,6 +369,11 @@ internal sealed class GameBridge : IGameBridge
         }
         else if (_plants.TryGetValue(handle, out var p) && p != null)
             p.thePlantHealth = (int)Math.Clamp(hp, int.MinValue, int.MaxValue); // plants don't move
+        else if (_suns.TryGetValue(handle, out var s) && s != null)
+        {
+            var pos = s.transform.position;
+            s.transform.position = new Vector3(x, y, pos.z); // you click suns where you see them
+        }
     }
 
     public IEnumerable<(int col, int row, int plantType)> PlantGrid()
@@ -385,6 +401,7 @@ internal sealed class GameBridge : IGameBridge
         if (_plants.TryGetValue(handle, out var p) && p != null) return ((int)p.thePlantType, p.thePlantColumn, p.thePlantRow);
         if (_zombies.TryGetValue(handle, out var z) && z != null) return ((int)z.theZombieType, -1, z.theZombieRow);
         if (_suns.TryGetValue(handle, out var s) && s != null) return (s.sunPrice, -1, -1);
+        if (_bullets.TryGetValue(handle, out var b) && b != null) return ((int)b.theBulletType, (int)b.MoveWay, b.theBulletRow);
         return (-1, -1, -1);
     }
 

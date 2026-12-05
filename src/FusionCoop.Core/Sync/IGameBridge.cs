@@ -11,6 +11,9 @@ public readonly record struct LevelInfo(int LevelType, int LevelNumber, int Seed
 public readonly record struct SunInfo(float X, float Y, int Value, int Col, int Row, int ItemType, int MoveType, bool FreeSet,
     float VelX, float VelY, float StartX, float StartY, bool IsLand);
 
+/// <summary>What an entity's animator plays: the state, how far into it (cycles), and the playback speed.</summary>
+public readonly record struct AnimInfo(int StateHash, float NormalizedTime, float Speed);
+
 /// <summary>Everything needed to fly a bullet the same way in every game. TargetHandle -1 = no homing target.</summary>
 public readonly record struct BulletInfo(int Type, int Row, int MoveWay, float X, float Y, float MoveSpeed, float NormalSpeed,
     float TrackSpeed, int Damage, int TargetHandle, bool FromZombie);
@@ -56,6 +59,8 @@ public interface IGameBridge
     bool RunAction(int handle, int actionId);
     /// <summary>Joiner: play at this game speed (the host's).</summary>
     void SetSpeed(float speed);
+    /// <summary>Dev builds: what this plant's or zombie's animator is playing.</summary>
+    bool TryReadAnim(int handle, out AnimInfo anim);
     void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into);
     void ApplyCorrection(int handle, float x, float y, long hp);
     IEnumerable<(int col, int row, int plantType)> PlantGrid();

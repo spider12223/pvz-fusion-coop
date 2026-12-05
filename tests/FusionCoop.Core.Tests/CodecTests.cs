@@ -42,6 +42,7 @@ public class CodecTests
         new BulletSpawned(20, 600, 3, 2, 1, 12000, 34000, 5.5f, 6f, 0f, 20, 77, false),
         new EntityAction(21, 601, 12),
         new SpeedChange(22, 3f),
+        new AnimSnapshot(23, new[] { new AnimEntry(5, -123456, 16384, 100), new AnimEntry(6, 99, 0, 300) }),
     }.Select(m => new object[] { m });
 
     // The largest legal sample per message type.
@@ -78,6 +79,7 @@ public class CodecTests
         new BulletSpawned(uint.MaxValue, ushort.MaxValue, int.MaxValue, 255, 255, ushort.MaxValue, ushort.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue, int.MaxValue, ushort.MaxValue, true),
         new EntityAction(uint.MaxValue, ushort.MaxValue, ushort.MaxValue),
         new SpeedChange(uint.MaxValue, float.MaxValue),
+        new AnimSnapshot(uint.MaxValue, Enumerable.Range(0, Codec.MaxAnimEntries).Select(i => new AnimEntry((ushort)i, int.MinValue, ushort.MaxValue, ushort.MaxValue)).ToArray()),
     }.Select(m => new object[] { m });
 
     [Fact]

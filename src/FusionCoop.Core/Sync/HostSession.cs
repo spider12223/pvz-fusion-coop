@@ -43,6 +43,10 @@ public sealed class HostSession
 
     /// <summary>Dev builds: also send bullet positions in snapshots so joiners can measure bullet drift.</summary>
     public bool IncludeBulletsInSnapshots { get => _snaps.IncludeBullets; set => _snaps.IncludeBullets = value; }
+
+    /// <summary>Dev builds: send what every plant's and zombie's animator plays, 4 times a second, for the animation check.</summary>
+    public bool SendAnimations { get; set; }
+    double _lastAnim;
     public bool InLevel { get; private set; }
     /// <summary>Things worth showing the player.</summary>
     public event Action<string>? Notice;
@@ -144,6 +148,7 @@ public sealed class HostSession
             _lastSun = _g.Sun;
             _net.Broadcast(new SunTotal(_arbiter.LastSeq, _lastSun));
         }
+        if (SendAnimations && now - _lastAnim >= 0.25) { _lastAnim = now; SendAnimSnapshot(); }
         if (_snaps.Next(now, _g, _ids) is { } snap)
             _net.Broadcast(snap with { Seq = _arbiter.LastSeq });
         if (now - _lastFingerprint >= FingerprintEvery)
@@ -278,6 +283,19 @@ public sealed class HostSession
                 break;
         }
         return id;
+    }
+
+    void SendAnimSnapshot()
+    {
+        var entries = new List<AnimEntry>();
+        foreach (var (handle, kind, _, _, _) in _read)
+        {
+            if (kind is not (EntityKind.Plant or EntityKind.Zombie) || entries.Count >= Codec.MaxAnimEntries) continue;
+            if (!_ids.TryNetId(handle, out var id) || !_g.TryReadAnim(handle, out var a)) continue;
+            float frac = a.NormalizedTime - MathF.Floor(a.NormalizedTime);
+            entries.Add(new AnimEntry(id, a.StateHash, (ushort)Math.Round(frac * ushort.MaxValue), (ushort)Math.Clamp(Math.Round(a.Speed * 100), 0, ushort.MaxValue)));
+        }
+        if (entries.Count > 0) _net.Broadcast(new AnimSnapshot(_arbiter.LastSeq, entries.ToArray()));
     }
 
     Resync BuildResync()

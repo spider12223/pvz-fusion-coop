@@ -39,6 +39,8 @@ public static class HookList
         new("Il2Cpp.CoinSun", "startPosition"),
         new("Il2Cpp.CoinSun", "isLand"),
         new("Il2Cpp.CreateZombie", "SetZombie", "int", "ZombieType", "float", "bool", "bool"),
+        new("Il2Cpp.CreateZombie", "SetZombieWithMindControl", "int", "ZombieType", "float", "bool"),
+        new("Il2Cpp.Entity", "anim"),
         new("Il2Cpp.CreateItem", "SetCoin", "int", "int", "int", "int", "Vector3", "bool"),
         new("Il2Cpp.Zombie", "Die", "int"),
         new("Il2Cpp.Plant", "Die", "DieReason"),

@@ -311,6 +311,40 @@ public class SessionTests
     }
 
     [Fact]
+    public void Animation_check_compares_clip_phase_and_speed_with_the_host()
+    {
+        var h = InLevel();
+        h.Host.SendAnimations = true;
+        int z1 = h.HostGame.SpawnZombie(3, 1, 8), z2 = h.HostGame.SpawnZombie(3, 2, 8);
+        h.Run(0.2);
+        var jg = h.JoinGames[0];
+        var copies = jg.Entities.Where(e => e.Value.Kind == EntityKind.Zombie).OrderBy(e => e.Value.Row).Select(e => e.Key).ToArray();
+        h.HostGame.Anims[z1] = new AnimInfo(StateHash: 11, NormalizedTime: 2.25f, Speed: 1f);
+        h.HostGame.Anims[z2] = new AnimInfo(11, 0.5f, 1f);
+        jg.Anims[copies[0]] = new AnimInfo(11, 3.30f, 1f);   // same clip, 0.05 of a cycle ahead
+        jg.Anims[copies[1]] = new AnimInfo(22, 0.5f, 1.5f);  // another clip, and faster
+        h.Joiners[0].ResetStats();
+        h.Run(0.3);
+        var a = h.Joiners[0].AnimStats[EntityKind.Zombie];
+        Assert.True(a.Samples >= 2);
+        Assert.Equal(0.5f, a.SameClipShare, 2);
+        Assert.Equal(0.05f, a.MeanPhaseDiff, 2);
+        Assert.Equal(0.5f, a.SpeedMismatchShare, 2);
+    }
+
+    [Fact]
+    public void Smoother_reports_how_fast_it_moves_things()
+    {
+        var g = new FakeGameBridge();
+        int z = g.SpawnZombie(1, 0, 1f);
+        var sm = new Smoother();
+        sm.Target(z, 1.2f, 0);
+        sm.Tick(0.05f, g);
+        sm.Tick(0.05f, g);
+        Assert.Equal(0.2f, sm.MovedTotal, 3); // 0.2 world units of nudging in 0.1 s
+    }
+
+    [Fact]
     public void Refused_request_changes_nothing()
     {
         var h = InLevel(delayMs: 100);

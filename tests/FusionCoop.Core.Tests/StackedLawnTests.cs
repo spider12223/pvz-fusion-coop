@@ -29,6 +29,7 @@ public class StackedLawnTests
         public bool TryDescribeSun(int handle, out SunInfo s) { s = default; return false; }
         public bool RunAction(int handle, int actionId) => false;
         public void SetSpeed(float speed) { }
+        public bool TryReadAnim(int handle, out AnimInfo anim) { anim = default; return false; }
         public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into) => into.Clear();
         public void ApplyCorrection(int handle, float x, float y, long hp) { }
         public int SpawnPlant(int plantType, int col, int row) => -1;

@@ -43,9 +43,21 @@ public sealed class JoinSession
     readonly Dictionary<EntityKind, KindStats> _stats = Enum.GetValues<EntityKind>().ToDictionary(k => k, _ => new KindStats());
     readonly Dictionary<int, (float x, float y, long hp)> _local = new();
 
+    /// <summary>This game's handle for a host id (dev tools: describe the worst object).</summary>
+    public bool TryLocalHandle(ushort netId, out int handle) => _ids.TryHandle(netId, out handle);
+
+    /// <summary>Dev builds: how this game's animations compare with the host's, per kind.</summary>
+    public IReadOnlyDictionary<EntityKind, AnimStats> AnimStats => _anim;
+    readonly Dictionary<EntityKind, AnimStats> _anim = Enum.GetValues<EntityKind>().ToDictionary(k => k, _ => new AnimStats());
+
+    /// <summary>World units the position corrections moved things since the last reset (the "sliding" they add).</summary>
+    public float NudgeTotal => _smooth.MovedTotal;
+
     public void ResetStats()
     {
         foreach (var s in _stats.Values) s.Reset();
+        foreach (var a in _anim.Values) a.Reset();
+        _smooth.ResetMoved();
     }
     public bool Connected { get; private set; } = true;
     /// <summary>True from a fingerprint mismatch until the host's resync arrives.</summary>
@@ -177,6 +189,17 @@ public sealed class JoinSession
                     if (e.Kind != EntityKind.Bullet && _ids.TryHandle(e.NetId, out var h)) _smooth.Target(h, Quant.Unpack(e.X), Quant.Unpack(e.Y), e.Hp);
                 break;
             case Fingerprint f: CheckFingerprint(f); break;
+            case AnimSnapshot an:
+                if (!InLevel) break;
+                _g.ReadEntities(_read);
+                foreach (var e in an.Entries)
+                {
+                    if (!_ids.TryHandle(e.NetId, out var animHandle) || !_g.TryReadAnim(animHandle, out var mine)) continue;
+                    var kind = _read.FirstOrDefault(x => x.handle == animHandle).kind;
+                    if (kind == 0) continue;
+                    _anim[kind].Add(new AnimInfo(e.StateHash, e.Phase / (float)ushort.MaxValue, e.SpeedX100 / 100f), mine);
+                }
+                break;
             case Resync r: ApplyResync(r); break;
             case LevelEnd l:
                 _endCmd = true;
@@ -207,7 +230,7 @@ public sealed class JoinSession
         {
             if (!_ids.TryHandle(e.NetId, out var h) || !_local.TryGetValue(h, out var mine)) continue;
             float dx = Quant.Unpack(e.X) - mine.x, dy = Quant.Unpack(e.Y) - mine.y;
-            _stats[e.Kind].Add(MathF.Sqrt(dx * dx + dy * dy), e.Hp != mine.hp);
+            _stats[e.Kind].Add(MathF.Sqrt(dx * dx + dy * dy), e.Hp != mine.hp, e.NetId);
         }
     }
 

@@ -7,13 +7,15 @@ public sealed class KindStats
     public float MaxError { get; private set; }
     public float MeanError => Samples == 0 ? 0 : _sum / Samples;
     public int HpMismatches { get; private set; }
+    /// <summary>The host's id for the object with the biggest error, to look up what it is.</summary>
+    public ushort WorstNetId { get; private set; }
     float _sum;
 
-    public void Add(float error, bool hpDiffers)
+    public void Add(float error, bool hpDiffers, ushort netId = 0)
     {
         Samples++;
         _sum += error;
-        if (error > MaxError) MaxError = error;
+        if (error > MaxError) { MaxError = error; WorstNetId = netId; }
         if (hpDiffers) HpMismatches++;
     }
 
@@ -23,6 +25,7 @@ public sealed class KindStats
         _sum = 0;
         MaxError = 0;
         HpMismatches = 0;
+        WorstNetId = 0;
     }
 
     public override string ToString() => Samples == 0 ? "-" : $"{Samples} samples, mean {MeanError:F3}, max {MaxError:F3}, hp diff {HpMismatches}";

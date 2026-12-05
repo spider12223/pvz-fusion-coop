@@ -22,6 +22,10 @@ public sealed class Smoother
 
     public int Pending => _fixes.Count;
 
+    /// <summary>Total distance the corrections moved things since <see cref="ResetMoved"/>.</summary>
+    public float MovedTotal { get; private set; }
+    public void ResetMoved() => MovedTotal = 0;
+
     /// <summary>Eases toward (x, y). A given <paramref name="hp"/> is applied right away.</summary>
     public void Target(int handle, float x, float y, long hp = KeepHp)
     {
@@ -47,8 +51,10 @@ public sealed class Smoother
                 f.OffY = f.TargetY - cur.y;
                 f.Left = Duration;
                 f.Measured = true;
-                if (MathF.Sqrt(f.OffX * f.OffX + f.OffY * f.OffY) > SnapDistance)
+                float off = MathF.Sqrt(f.OffX * f.OffX + f.OffY * f.OffY);
+                if (off > SnapDistance)
                 {
+                    MovedTotal += off;
                     g.ApplyCorrection(h, f.TargetX, f.TargetY, cur.hp);
                     _done.Add(h);
                     continue;
@@ -56,6 +62,7 @@ public sealed class Smoother
             }
             float k = Math.Min(1f, dt / f.Left);
             float sx = f.OffX * k, sy = f.OffY * k;
+            MovedTotal += MathF.Sqrt(sx * sx + sy * sy);
             g.ApplyCorrection(h, cur.x + sx, cur.y + sy, cur.hp);
             f.OffX -= sx; f.OffY -= sy; f.Left -= dt;
             if (f.Left <= 1e-6f) _done.Add(h);

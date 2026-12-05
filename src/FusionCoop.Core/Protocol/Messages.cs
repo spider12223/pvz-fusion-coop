@@ -60,4 +60,7 @@ public readonly record struct BulletSpawned(uint Seq, ushort NetId, int BulletTy
 public readonly record struct EntityAction(uint Seq, ushort NetId, ushort ActionId) : IMessage { public MessageType Type => MessageType.EntityAction; }
 /// <summary>The host changed the game speed mid-level (its speed button); everyone plays at the host's speed.</summary>
 public readonly record struct SpeedChange(uint Seq, float Speed) : IMessage { public MessageType Type => MessageType.SpeedChange; }
+/// <summary>Dev builds: what one entity's animator plays on the host. Phase = fraction of the clip's cycle in 1/65535.</summary>
+public readonly record struct AnimEntry(ushort NetId, int StateHash, ushort Phase, ushort SpeedX100);
+public readonly record struct AnimSnapshot(uint Seq, AnimEntry[] Entries) : IMessage { public MessageType Type => MessageType.AnimSnapshot; }
 public readonly record struct PlantSpawned(uint Seq, ushort NetId, int PlantType, byte Col, byte Row) : IMessage { public MessageType Type => MessageType.PlantSpawned; }
