@@ -40,7 +40,12 @@ internal sealed class GameBridge : IGameBridge
 
     public string GameVersion => Application.version;
 
-    public void SetSpeed(float speed) => LevelSpeed = speed;
+    /// <summary>Joiner: the host's speed, 0 while the host is paused (applied at once, so a pause and its end are too).</summary>
+    public void SetSpeed(float speed)
+    {
+        LevelSpeed = speed;
+        Time.timeScale = speed;
+    }
 
     public void ApplyAnim(int handle, in AnimInfo anim)
     {

@@ -12,7 +12,7 @@ namespace FusionCoop.Core.Sync;
 public sealed class HostSession
 {
     public const double FingerprintEvery = 2.0;
-    public const string UnsupportedLevel = "Not in co-op yet. Leave the party (F9) to play this level alone.";
+    public const string UnsupportedLevel = "This level is not in co-op yet. To play it alone, leave the party on the Multiplayer sign.";
 
     readonly IHostTransport _net;
     readonly IGameBridge _g;
@@ -93,11 +93,12 @@ public sealed class HostSession
         return true;
     }
 
-    public void OnLevelEnd(bool won)
+    /// <summary>The level is over: won, lost, or the host quit it (<paramref name="quit"/>: friends go back to the menu).</summary>
+    public void OnLevelEnd(bool won, bool quit = false)
     {
         if (!InLevel) return;
         InLevel = false;
-        _net.Broadcast(new LevelEnd(_arbiter.NextSeq(), won));
+        _net.Broadcast(new LevelEnd(_arbiter.NextSeq(), won, quit));
     }
 
     public void SetLocalReady(bool ready)
@@ -209,12 +210,12 @@ public sealed class HostSession
         Log?.Invoke($"mower started in lane {row}");
     }
 
-    /// <summary>The host changed the game speed during the level: everyone follows.</summary>
+    /// <summary>The host changed the game speed during the level: everyone follows. 0 is the host's pause.</summary>
     public void OnSpeedChanged(float speed)
     {
-        if (!InLevel || speed <= 0) return;
+        if (!InLevel || speed < 0 || float.IsNaN(speed)) return;
         _net.Broadcast(new SpeedChange(_arbiter.NextSeq(), speed));
-        Log?.Invoke($"speed {speed}");
+        Log?.Invoke(speed == 0 ? "paused" : $"speed {speed}");
     }
 
     public void Tick(double now, float dt)

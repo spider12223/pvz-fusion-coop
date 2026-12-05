@@ -1,0 +1,57 @@
+PvZ Fusion 4.1 co-op (FusionCoop)
+=================================
+
+Up to 6 players: one host and up to five friends, over Radmin VPN.
+EVERYONE uses this same zip. A different build of the mod is refused when joining ("Version mismatch").
+
+
+SETUP (each player, once)
+1. Extract the whole zip to a short folder with plain English letters, for example C:\Games\PvZCoop.
+   Not inside Program Files, OneDrive, or a synced Desktop/Documents folder.
+2. Install Radmin VPN (radmin-vpn.com) and join the same Radmin network as your friends.
+3. Start the game with "Play.bat". The first start can take a minute.
+   Click OK on the translation disclaimer.
+4. The host: if Windows Firewall asks about PlantsVsZombiesRH, tick both boxes (private and public) and allow it.
+
+
+HOST
+1. In the main menu, click the "Multiplayer" plank (top left, under "If this is not you, click here").
+2. Type your name and press "Host a game".
+3. Send your friends the IP shown on the panel ("Friends join with: 26.x.x.x"). "Copy IP" copies it.
+4. When everyone is in the list, press Close and pick a level (Adventure). Everyone's game follows you.
+5. Everyone picks cards and presses Let's Rock. The battle starts when everyone has pressed it.
+   (The host can press Let's Rock twice to start without waiting.)
+
+
+FRIENDS
+1. Click the "Multiplayer" plank.
+2. Type your name and the host's Radmin IP (it starts with 26.), then press Join.
+   Ctrl+V pastes. A password is only needed if the host set one.
+3. Wait in the menu: the host picks the level and your game follows.
+
+
+DURING A LEVEL
+- Everyone plants with their own cards. The sun is shared.
+- You see each other's mouse: a colored dot with the player's name, and what they are holding.
+- The host's speed button and pause apply to everyone.
+- If your lawn ever drifts from the host's, the mod quietly fixes it from the host.
+- Co-op works in Adventure levels without special rules. Conveyor belt, boss and minigame levels say
+  "not in co-op yet": leave the party to play those alone.
+
+
+LEAVING
+- Click the Multiplayer plank and press "Leave party".
+- If the host leaves or quits the level, everyone goes back to the main menu.
+
+
+GOOD TO KNOW
+- Port 7777 (TCP). Only the host needs it open.
+- Friends play with the host's unlocked plants, and friends' saves are not changed while in a party.
+- Your save is backed up every time you host or join:
+  Game Files\UserData\FusionCoop\save-backups (the last 10 are kept).
+
+
+IF SOMETHING GOES WRONG
+- "Could not reach the host": check that Radmin shows the host online, the IP is right,
+  and the host allowed the game through Windows Firewall.
+- Anything else: send the newest file from Game Files\UserData\FusionCoop\logs, from every player.

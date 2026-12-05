@@ -575,7 +575,7 @@ public class SessionTests
         var h = new LoopbackHarness(1);
         h.Run(0.2);
         Assert.False(h.Host.StartLevel(new LevelInfo(5, 1, 1, 1, Array.Empty<byte>())));
-        Assert.Contains("Not in co-op yet. Leave the party (F9) to play this level alone.", h.HostNotices);
+        Assert.Contains(HostSession.UnsupportedLevel, h.HostNotices);
     }
 
     [Fact]
@@ -586,6 +586,31 @@ public class SessionTests
         h.Run(0.2);
         Assert.All(h.JoinGames, g => Assert.True(g.Ended && g.Won));
         Assert.All(h.Joiners, j => Assert.False(j.InLevel));
+    }
+
+    [Fact]
+    public void Host_quitting_the_level_sends_friends_back_to_the_menu_not_to_the_lose_screen()
+    {
+        var h = InLevel();
+        h.Host.OnLevelEnd(won: false, quit: true);
+        h.Run(0.2);
+        Assert.All(h.JoinGames, g => Assert.True(g.BackToMenu && !g.Ended));
+        Assert.All(h.JoinNotices, n => Assert.Contains("The host left the level.", n));
+    }
+
+    [Fact]
+    public void Host_pause_pauses_friends_and_resuming_resumes_them()
+    {
+        var h = InLevel();
+        h.Host.OnSpeedChanged(3f);
+        h.Host.OnSpeedChanged(0f);                 // the host opened the pause menu
+        h.Run(0.1);
+        Assert.All(h.JoinGames, g => Assert.Equal(0f, g.Speed));
+        Assert.All(h.JoinNotices, n => Assert.Contains("The host paused the game.", n));
+        h.Host.OnSpeedChanged(3f);                 // and closed it
+        h.Run(0.1);
+        Assert.All(h.JoinGames, g => Assert.Equal(3f, g.Speed));
+        Assert.All(h.JoinNotices, n => Assert.Contains("The host is playing again.", n));
     }
 
     [Fact]

@@ -289,7 +289,7 @@ internal static class EnterGamePatch
     static bool Prefix()
     {
         if (Mod.Join == null || GameBridge.ActingForHost) return true;
-        Mod.Notice("In a party the host picks the level. Press F9 to leave the party.");
+        Mod.Notice("In a party the host picks the level. To play alone, leave the party on the Multiplayer sign.");
         return false;
     }
 
@@ -319,7 +319,12 @@ internal static class LosePatch
 [HarmonyPatch(typeof(Board), nameof(Board.Die))]
 internal static class LeaveLevelPatch
 {
-    static void Prefix() { if (Mod.Host is { InLevel: true } h) h.OnLevelEnd(won: false); } // the host quit the level
+    static void Prefix()
+    {
+        if (Mod.Host is { InLevel: true } h) h.OnLevelEnd(won: false, quit: true); // the host quit the level
+        else if (Party.JoinerInLevel && !GameBridge.ActingForHost) // a friend quit it from the game's own menu
+            Mod.Instance?.Leave("You quit the level, so you left the party. Rejoin on the Multiplayer sign when the host is back in the menu.");
+    }
 }
 
 [HarmonyPatch(typeof(InGameBtn), "SpeedTrigger")]

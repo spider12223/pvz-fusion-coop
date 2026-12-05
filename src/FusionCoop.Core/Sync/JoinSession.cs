@@ -60,6 +60,7 @@ public sealed class JoinSession
         _smooth.ResetMoved();
     }
     public bool Connected { get; private set; } = true;
+    bool _hostPaused;
     /// <summary>True from a fingerprint mismatch until the host's resync arrives.</summary>
     public bool OutOfSync { get; private set; }
 
@@ -226,7 +227,11 @@ public sealed class JoinSession
                 if (InLevel && !_g.StartMower(ms.Row)) Log?.Invoke($"no mower to start in lane {ms.Row}");
                 break;
             case SpeedChange sc:
-                if (InLevel && sc.Speed > 0) _g.SetSpeed(sc.Speed);
+                if (!InLevel || sc.Speed < 0 || float.IsNaN(sc.Speed)) break;
+                if (sc.Speed == 0 && !_hostPaused) Notice?.Invoke("The host paused the game.");
+                else if (sc.Speed > 0 && _hostPaused) Notice?.Invoke("The host is playing again.");
+                _hostPaused = sc.Speed == 0;
+                _g.SetSpeed(sc.Speed);
                 break;
             case EntityAction a:
                 if (!InLevel || !_ids.TryHandle(a.NetId, out var ah)) break;
@@ -266,9 +271,11 @@ public sealed class JoinSession
             case Resync r: ApplyResync(r); break;
             case LevelEnd l:
                 _endCmd = true;
-                try { _g.EndLevel(l.Won); }
+                try { if (l.Quit) _g.ReturnToMenu(); else _g.EndLevel(l.Won); }
                 finally { _endCmd = false; }
                 InLevel = false;
+                _hostPaused = false;
+                if (l.Quit) Notice?.Invoke("The host left the level.");
                 break;
         }
     }

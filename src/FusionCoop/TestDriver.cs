@@ -16,7 +16,7 @@ namespace FusionCoop;
 internal static class TestDriver
 {
     static int _step, _placed, _bombs, _mowerTests;
-    static double _at, _lastLog, _nextBomb, _nextMower;
+    static double _at, _lastLog, _nextBomb, _nextMower, _battleAt, _resumeAt;
 
     public static void Tick()
     {
@@ -54,6 +54,7 @@ internal static class TestDriver
                 Board.Instance.theSun = 5000;
                 Time.timeScale = GameBridge.MaxGear(); // tests run at the top speed: faster, and harder on sync
                 Log.Info($"[test] host speed {Time.timeScale}");
+                _battleAt = now;
                 _at = now + 3; _step = 4; break;
             case 4 when now >= _at && _placed < 5:
                 // lane 2 gets a Snow Pea so slowing effects are exercised; the rest plain Peashooters
@@ -67,6 +68,22 @@ internal static class TestDriver
                     Log.Info("[test] host planted a garlic at 5,1 and a hypno-shroom at 5,3");
                 }
                 _placed++; _at = now + 3; _nextBomb = now + 20; _nextMower = now + 30; break;
+            case 4 when _battleAt > 0 && now >= _battleAt + 60 && _resumeAt == 0:
+                // the host pauses for 3 s: friends must pause too
+                Time.timeScale = 0;
+                _resumeAt = now + 3;
+                Log.Info("[test] host pauses");
+                break;
+            case 4 when _resumeAt > 0 && now >= _resumeAt && Time.timeScale == 0:
+                Time.timeScale = GameBridge.MaxGear();
+                Log.Info("[test] host resumes");
+                break;
+            case 4 when _battleAt > 0 && now >= _battleAt + 80:
+                // the host quits to the menu: friends go back to the menu too (not to the lose screen)
+                Log.Info("[test] host quits the level");
+                Mod.Bridge.ReturnToMenu();
+                _step = 5;
+                break;
             case 4 when _placed >= 5 && now >= _nextMower && _mowerTests < 2 && Board.Instance != null:
                 // a zombie right at the house: the host's mower in that lane must start on every screen.
                 // Only lanes that still have their mower, or the level is lost.

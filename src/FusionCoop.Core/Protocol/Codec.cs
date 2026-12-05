@@ -46,7 +46,7 @@ public static class Codec
         MessageType.ZombieSpawned => 4 + 2 + 4 + 1 + 2,
         MessageType.Died => 4 + 1 + 2 + 4,
         MessageType.SunDropped => 4 + 2 + 2 + 2 + 4 + 1 + 1 + 4 + 4 + 1 + 4 + 4 + 2 + 2 + 1,
-        MessageType.LevelEnd => 4 + 1,
+        MessageType.LevelEnd => 4 + 1 + 1,
         MessageType.Snapshot => 4 + 2 + MaxSnapshotEntities * EntitySize,
         MessageType.Fingerprint => 4 + 8,
         MessageType.ResyncReq => 4,
@@ -129,7 +129,7 @@ public static class Codec
                 w.U32(x.Seq); w.U16((ushort)Cap(x.Entries.Length, MaxArmorEntries));
                 foreach (var a in x.Entries) { w.U16(a.NetId); w.I32(a.First); w.I32(a.Second); }
                 break;
-            case LevelEnd x: w.U32(x.Seq); w.Bool(x.Won); break;
+            case LevelEnd x: w.U32(x.Seq); w.Bool(x.Won); w.Bool(x.Quit); break;
             case Snapshot x:
                 w.U32(x.Seq); w.U16((ushort)Cap(x.Changed.Length, MaxSnapshotEntities));
                 foreach (var e in x.Changed) { w.U16(e.NetId); w.U8((byte)e.Kind); w.U16(e.X); w.U16(e.Y); w.I64(e.Hp); }
@@ -194,7 +194,7 @@ public static class Codec
             MessageType.NumberPops => new NumberPops(r.U32(), r.Array(r.U16(), MaxPopEntries, (ref Reader q) => new PopEntry(q.U16(), q.U16(), q.Str(PopChars), q.U32(), q.U8()))),
             MessageType.EffectChanged => new EffectChanged(r.U32(), r.U16(), r.U8(), r.Bool(), r.F32(), r.F32()),
             MessageType.ArmorUpdate => new ArmorUpdate(r.U32(), r.Array(r.U16(), MaxArmorEntries, (ref Reader q) => new ArmorEntry(q.U16(), q.I32(), q.I32()))),
-            MessageType.LevelEnd => new LevelEnd(r.U32(), r.Bool()),
+            MessageType.LevelEnd => new LevelEnd(r.U32(), r.Bool(), r.Bool()),
             MessageType.Snapshot => new Snapshot(r.U32(), r.Array(r.U16(), MaxSnapshotEntities,
                 (ref Reader q) => new EntityState { NetId = q.U16(), Kind = (EntityKind)q.U8(), X = q.U16(), Y = q.U16(), Hp = q.I64() })),
             MessageType.Fingerprint => new Fingerprint(r.U32(), r.U64()),

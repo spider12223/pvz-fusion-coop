@@ -221,6 +221,9 @@ internal static class FriendCursors
         return Palette[c % Palette.Length];
     }
 
+    /// <summary>The dot of the player with this lobby color.</summary>
+    internal static GUIStyle DotStyle(int lobbyColor) => Dot(Palette[lobbyColor % Palette.Length]);
+
     /// <summary>A round dot with a dark ring, as a box style (one per color).</summary>
     static GUIStyle Dot(Color color)
     {

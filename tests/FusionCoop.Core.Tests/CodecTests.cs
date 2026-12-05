@@ -31,6 +31,7 @@ public class CodecTests
         new Died(13, (byte)EntityKind.Plant, 501, 7),
         new SunDropped(14, 903, 100, 200, 25, 3, 2, 1, 2, true, 1.5f, -2f, 300, 400, false),
         new LevelEnd(15, true),
+        new LevelEnd(16, false, Quit: true),
         new Snapshot(16, new[] { Ent(1), Ent(2) }),
         new Fingerprint(17, 0xDEADBEEFCAFEF00DUL),
         new ResyncReq(9),

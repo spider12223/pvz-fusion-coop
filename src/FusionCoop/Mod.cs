@@ -10,6 +10,7 @@ using FusionCoop.Core.Session;
 using FusionCoop.Core.Sync;
 using FusionCoop.Game;
 using FusionCoop.Hooks;
+using FusionCoop.UI;
 using Il2Cpp;
 using MelonLoader;
 using UnityEngine;
@@ -38,7 +39,7 @@ public sealed class Mod : MelonMod
     HostServer? _server;
     JoinClient? _client;
     Task<JoinClient>? _connecting;
-    bool _hadRunInBackground, _autoStarted, _wasOut;
+    bool _hadRunInBackground, _autoStarted, _wasOut, _hostPaused;
     double _lastBeat;
 
     public override void OnInitializeMelon()
@@ -64,24 +65,22 @@ public sealed class Mod : MelonMod
 
     public override void OnUpdate()
     {
-        // shortcut: keys stand in for the lobby panel until Task 11
-        if (Input.GetKeyDown(KeyCode.F7)) StartHost();
-        if (Input.GetKeyDown(KeyCode.F8)) StartJoin(Prefs.LastIp.Value, Prefs.Port.Value);
-        if (Input.GetKeyDown(KeyCode.F9)) Leave("You left the party.");
+        double now = Time.realtimeSinceStartupAsDouble;
+        MenuSign.Tick(now);
+        MultiplayerPanel.Update();
 
-        if (!_autoStarted && Time.frameCount > 120)
+        if (!_autoStarted && Prefs.AutoStart.Value is "host" or "join" or "panel" && MenuSign.MenuUp)
         {
-            _autoStarted = true;
-            if (Prefs.AutoStart.Value == "host") StartHost();
-            else if (Prefs.AutoStart.Value == "join") StartJoin(Prefs.LastIp.Value, Prefs.Port.Value);
+            _autoStarted = true; // tests go through the panel, like a player
+            if (Prefs.AutoStart.Value == "panel") MultiplayerPanel.Open();
+            else MultiplayerPanel.AutoStart(host: Prefs.AutoStart.Value == "host");
         }
 
         FinishConnecting();
         if (_rockBtn != null && Host is { InLevel: true } waiting && waiting.Lobby.AllReady && waiting.TryStartBattle(force: false)) PressLetsRock();
         TestDriver.Tick();
-        FriendCursors.Tick(Time.realtimeSinceStartupAsDouble);
-        DevStats.Tick(Time.realtimeSinceStartupAsDouble);
-        double now = Time.realtimeSinceStartupAsDouble;
+        FriendCursors.Tick(now);
+        DevStats.Tick(now);
         if (now - _lastBeat >= 2) { _lastBeat = now; Log.Debug($"beat frame={Time.frameCount} focused={Application.isFocused} runInBackground={Application.runInBackground}"); }
         float dt = Time.unscaledDeltaTime;
         try
@@ -98,6 +97,15 @@ public sealed class Mod : MelonMod
     public override void OnLateUpdate()
     {
         float ts = Time.timeScale;
+        if (Host is { InLevel: true } hp && (ts <= 0f) != _hostPaused)
+        {
+            // the host opened or closed its pause menu: everyone's game pauses or goes on with it
+            _hostPaused = ts <= 0f;
+            hp.OnSpeedChanged(_hostPaused ? 0f : ts);
+            if (!_hostPaused) Bridge.LevelSpeed = ts;
+            return;
+        }
+        if (Host == null) _hostPaused = false;
         if (ts <= 0f || Math.Abs(ts - Bridge.LevelSpeed) <= 0.001f) return; // paused, or unchanged
         if (Host is { InLevel: true } h)
         {
@@ -112,6 +120,7 @@ public sealed class Mod : MelonMod
     {
         FriendCursors.Draw();
         DevStats.Draw();
+        MultiplayerPanel.Draw(); // on top
     }
 
     public override void OnApplicationQuit() => Leave(null);
@@ -231,6 +240,9 @@ public sealed class Mod : MelonMod
         }
     }
 
+    /// <summary>A join is on its way (the host's PC has not answered yet).</summary>
+    public static bool Connecting => _i?._connecting != null;
+
     public void StartJoin(string ip, int port)
     {
         if (!CanStart()) return;
@@ -262,7 +274,12 @@ public sealed class Mod : MelonMod
 
     public void Leave(string? why)
     {
-        if (Host == null && Join == null && _server == null && _client == null) return;
+        if (_connecting is { } pending)
+        {
+            _connecting = null; // cancelled: a connection that still arrives is closed
+            pending.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) t.Result.Dispose(); });
+        }
+        if (Host == null && Join == null && _server == null && _client == null) { if (why != null) Notice(why); return; }
         try { Join?.Leave(); } catch (Exception) { }
         _client?.Dispose();
         _server?.Dispose();
@@ -277,7 +294,7 @@ public sealed class Mod : MelonMod
     bool CanStart()
     {
         if (Broken != null) { Notice(Broken); return false; }
-        if (Host != null || Join != null || _connecting != null) { Notice("Already in a party. Press F9 to leave first."); return false; }
+        if (Host != null || Join != null || _connecting != null) { Notice("Already in a party: leave it on the Multiplayer sign first."); return false; }
         return true;
     }
 
@@ -294,7 +311,11 @@ public sealed class Mod : MelonMod
         Log.Info(path == null ? "no save folder to back up" : $"saves backed up to {path}");
     }
 
-    internal static void Notice(string m) => Log.Info($"[notice] {m}"); // shortcut: log only until the panel shows notices (Task 11)
+    internal static void Notice(string m)
+    {
+        Log.Info($"[notice] {m}");
+        MultiplayerPanel.Toast(m);
+    }
 
     static string HashOf(string path)
     {
