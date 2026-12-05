@@ -1,0 +1,173 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using FusionCoop.Core.Net;
+using FusionCoop.Core.Protocol;
+using FusionCoop.Core.Saves;
+using FusionCoop.Core.Session;
+using FusionCoop.Core.Sync;
+using FusionCoop.Game;
+using FusionCoop.Hooks;
+using MelonLoader;
+using UnityEngine;
+
+[assembly: MelonInfo(typeof(FusionCoop.Mod), "FusionCoop", "0.1.0", "FusionCoop")]
+[assembly: MelonGame("LanPiaoPiao", "PlantsVsZombiesRH")]
+
+namespace FusionCoop;
+
+/// <summary>Entry point: owns the session and pumps it every frame on the game thread.</summary>
+public sealed class Mod : MelonMod
+{
+    public static string ModHash { get; private set; } = "";
+    /// <summary>Set when this game build lacks some hooks; hosting and joining are refused with this text.</summary>
+    public static string? Broken { get; private set; }
+    public static HostSession? Host { get; private set; }
+    public static JoinSession? Join { get; private set; }
+
+    readonly GameBridge _bridge = new();
+    HostServer? _server;
+    JoinClient? _client;
+    Task<JoinClient>? _connecting;
+    bool _hadRunInBackground, _autoStarted;
+    double _lastBeat;
+
+    public override void OnInitializeMelon()
+    {
+        Prefs.Init();
+        Log.Init(Prefs.LogLevel.Value);
+        ModHash = HashOf(typeof(Mod).Assembly.Location);
+        var missing = HookCheck.Missing();
+        if (missing.Count == 0)
+            Log.Info($"FusionCoop {ModHash} on game {Application.version}: all {HookList.All.Count} hooks found");
+        else
+        {
+            Broken = $"This mod does not match your game version (missing: {string.Join(", ", missing)}).";
+            Log.Warn(Broken);
+        }
+    }
+
+    public override void OnUpdate()
+    {
+        // shortcut: keys stand in for the lobby panel until Task 11
+        if (Input.GetKeyDown(KeyCode.F7)) StartHost();
+        if (Input.GetKeyDown(KeyCode.F8)) StartJoin(Prefs.LastIp.Value, Prefs.Port.Value);
+        if (Input.GetKeyDown(KeyCode.F9)) Leave("You left the party.");
+
+        if (!_autoStarted && Time.frameCount > 120)
+        {
+            _autoStarted = true;
+            if (Prefs.AutoStart.Value == "host") StartHost();
+            else if (Prefs.AutoStart.Value == "join") StartJoin(Prefs.LastIp.Value, Prefs.Port.Value);
+        }
+
+        FinishConnecting();
+        double now = Time.realtimeSinceStartupAsDouble;
+        if (now - _lastBeat >= 2) { _lastBeat = now; Log.Debug($"beat frame={Time.frameCount} focused={Application.isFocused} runInBackground={Application.runInBackground}"); }
+        float dt = Time.unscaledDeltaTime;
+        try
+        {
+            Host?.Tick(now, dt);
+            Join?.Tick(now, dt);
+        }
+        catch (Exception e) { Log.Error($"session tick failed: {e}"); }
+        if (Join is { Connected: false }) Leave(null);
+    }
+
+    public override void OnApplicationQuit() => Leave(null);
+
+    public void StartHost()
+    {
+        if (!CanStart()) return;
+        try
+        {
+            BackupSaves();
+            _server = new HostServer(Prefs.Port.Value);
+            _server.Start();
+            var lobby = new Lobby();
+            lobby.Add(Prefs.Name.Value);
+            Host = new HostSession(_server, _bridge, lobby, ModHash, Prefs.Password.Value, _bridge.UnlockedPlants());
+            Host.Notice += Notice;
+            Host.Log += Log.Debug;
+            RunInBackground(true);
+            Notice($"Hosting on port {_server.Port}. Friends join with your Radmin IP.");
+        }
+        catch (Exception e)
+        {
+            Notice($"Could not host: {e.Message}");
+            Leave(null);
+        }
+    }
+
+    public void StartJoin(string ip, int port)
+    {
+        if (!CanStart()) return;
+        Notice($"Joining {ip}:{port}...");
+        _connecting = JoinClient.ConnectAsync(ip, port, TimeSpan.FromSeconds(5));
+    }
+
+    void FinishConnecting()
+    {
+        if (_connecting is not { IsCompleted: true } t) return;
+        _connecting = null;
+        if (t.IsFaulted) { Notice(t.Exception!.InnerException?.Message ?? "Could not reach the host."); return; }
+        try
+        {
+            BackupSaves();
+            _client = t.Result;
+            Join = new JoinSession(_client, _bridge, new Hello(Handshake.Protocol, ModHash, _bridge.GameVersion, Prefs.Name.Value, Prefs.Password.Value));
+            Join.Notice += Notice;
+            Join.Log += Log.Debug;
+            RunInBackground(true);
+        }
+        catch (Exception e)
+        {
+            Notice($"Could not join: {e.Message}");
+            Leave(null);
+        }
+    }
+
+    public void Leave(string? why)
+    {
+        if (Host == null && Join == null && _server == null && _client == null) return;
+        try { Join?.Leave(); } catch (Exception) { }
+        _client?.Dispose();
+        _server?.Dispose();
+        _client = null;
+        _server = null;
+        Host = null;
+        Join = null;
+        RunInBackground(false);
+        if (why != null) Notice(why);
+    }
+
+    bool CanStart()
+    {
+        if (Broken != null) { Notice(Broken); return false; }
+        if (Host != null || Join != null || _connecting != null) { Notice("Already in a party. Press F9 to leave first."); return false; }
+        return true;
+    }
+
+    /// <summary>Unity games pause when their window loses focus; in a party that would freeze everyone.</summary>
+    void RunInBackground(bool inParty)
+    {
+        if (inParty) { _hadRunInBackground = Application.runInBackground; Application.runInBackground = true; }
+        else Application.runInBackground = _hadRunInBackground;
+    }
+
+    static void BackupSaves()
+    {
+        var path = SaveBackup.Run(Application.persistentDataPath, Path.Combine(Log.Folder, "save-backups"), DateTime.Now);
+        Log.Info(path == null ? "no save folder to back up" : $"saves backed up to {path}");
+    }
+
+    static void Notice(string m) => Log.Info($"[notice] {m}"); // shortcut: log only until the panel shows notices (Task 11)
+
+    static string HashOf(string path)
+    {
+        try { return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))[..12].ToLowerInvariant(); }
+        catch (Exception) { return "unknown"; }
+    }
+}
