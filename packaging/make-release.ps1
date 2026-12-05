@@ -36,7 +36,7 @@ $components = @($upstream.components) + @(
     (Get-Own 'PvZ_Fusion_Translator.dll' 'english' 'English for PvZ Fusion+' 'UserLibs/PvZ_Fusion_Translator.dll'),
     (Get-Own 'FusionCoop.dll' 'fusioncoop' 'FusionCoop (co-op mod)' 'Mods/FusionCoop.dll'),
     (Get-Own 'PLAY-TOGETHER.txt' 'guide' 'How to play together' 'PLAY-TOGETHER.txt'))
-$installerVersion = (Get-Item (Join-Path $dir 'PvZ-Fusion-Coop-Installer.exe')).VersionInfo.ProductVersion
+$installerVersion = (Get-Item (Join-Path $dir 'PvZ-Fusion-Coop-Installer.exe')).VersionInfo.FileVersion
 $manifest = [ordered]@{ title = 'PvZ Fusion Co-op'; release = $Version; installerVersion = $installerVersion; repo = $Repo; components = $components }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'manifest.json') -Encoding UTF8
 Get-ChildItem $dir | ForEach-Object { "{0,-32} {1,10:N0} bytes" -f $_.Name, $_.Length }

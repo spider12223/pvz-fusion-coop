@@ -91,7 +91,7 @@ namespace FusionCoopInstaller
                 _manifest = await Engine.LoadManifest(ManifestUrl, CancellationToken.None);
                 Log($"Latest release: {_manifest.release}");
                 foreach (var c in _manifest.components) Log($"  {c.name} {c.version}");
-                if (IsNewer(_manifest.installerVersion, Application.ProductVersion))
+                if (IsNewer(_manifest.installerVersion, typeof(MainForm).Assembly.GetName().Version.ToString()))
                     Log($"A newer installer ({_manifest.installerVersion}) is on the release page; this one still works.");
                 _status.Text = "Ready.";
             }
