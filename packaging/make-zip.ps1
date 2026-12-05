@@ -18,6 +18,7 @@ try {
         /XD (Join-Path $GameDir 'MelonLoader\Logs') (Join-Path $GameDir 'UserData\FusionCoop') `
         /XF 'Latest.log' 'MelonPreferences.cfg' | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed with code $LASTEXITCODE" }
+    $global:LASTEXITCODE = 0 # robocopy's 1 means "copied"
     # fresh settings: the translator in English; FusionCoop writes its own defaults on first start
     @'
 ["Audio Replace"]
@@ -36,8 +37,9 @@ Language = "English"
     "FusionCoop build $hash ($(Get-Date -Format 'yyyy-MM-dd')). Everyone playing together needs this same build." |
         Set-Content (Join-Path $root 'VERSION.txt')
     if (Test-Path $Out) { Remove-Item $Out -Force }
-    tar.exe -a -c -f $Out -C $stage $name
-    if ($LASTEXITCODE -ne 0) { throw "tar failed with code $LASTEXITCODE" }
+    # .NET's zip writer (Windows' tar.exe crashed on this folder)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($root, $Out, [IO.Compression.CompressionLevel]::Optimal, $true)
     "$Out  $([math]::Round((Get-Item $Out).Length / 1MB)) MB, mod build $hash"
 }
 finally { Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue }

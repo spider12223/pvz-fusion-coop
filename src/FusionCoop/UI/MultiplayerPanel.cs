@@ -52,6 +52,7 @@ internal static class MultiplayerPanel
     public static void Update()
     {
         if (IsOpen && !MenuSign.MenuUp) Close(); // a level started
+        if (!IsOpen && MenuSign.MenuUp && Input.GetKeyDown(KeyCode.F8)) Open(); // the same as clicking the sign
         bool clicked = Gui.Click();
         if (!IsOpen) return;
         if (Input.GetKeyDown(KeyCode.Escape)) { Close(); return; }

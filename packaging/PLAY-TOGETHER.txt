@@ -16,6 +16,7 @@ SETUP (each player, once)
 
 HOST
 1. In the main menu, click the "Multiplayer" plank (top left, under "If this is not you, click here").
+   F8 opens the same panel.
 2. Type your name and press "Host a game".
 3. Send your friends the IP shown on the panel ("Friends join with: 26.x.x.x"). "Copy IP" copies it.
 4. When everyone is in the list, press Close and pick a level (Adventure). Everyone's game follows you.

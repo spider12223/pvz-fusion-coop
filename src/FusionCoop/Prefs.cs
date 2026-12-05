@@ -15,7 +15,7 @@ internal static class Prefs
         Name = c.CreateEntry("Name", "Player");
         Port = c.CreateEntry("Port", 7777);
         Password = c.CreateEntry("Password", "");
-        LastIp = c.CreateEntry("LastIp", "127.0.0.1");
+        LastIp = c.CreateEntry("LastIp", "");
         LogLevel = c.CreateEntry("LogLevel", "Info", description: "Debug, Info, Warn or Error");
         AutoStart = c.CreateEntry("AutoStart", "", description: "For testing: \"host\" or \"join\" right after the game starts", is_hidden: true);
         DevStats = c.CreateEntry("DevStats", false, description: "Dev build: show and log how far each player's objects are from the host's", is_hidden: true);
