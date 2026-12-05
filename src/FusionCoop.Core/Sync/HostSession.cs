@@ -52,6 +52,8 @@ public sealed class HostSession
     double _lastAnim, _lastArmor;
     readonly Dictionary<ushort, (int first, int second)> _armorSent = new();
     readonly Dictionary<ushort, (int level, int shield)> _plantStateSent = new();
+    readonly Dictionary<ushort, float> _hits = new();
+    readonly List<PopEntry> _pops = new();
     public bool InLevel { get; private set; }
     /// <summary>Things worth showing the player.</summary>
     public event Action<string>? Notice;
@@ -66,6 +68,8 @@ public sealed class HostSession
         _alive.Clear();
         _armorSent.Clear();
         _plantStateSent.Clear();
+        _hits.Clear();
+        _pops.Clear();
         _snaps.Reset();
         _lastSun = int.MinValue;
         Lobby.ClearReady();
@@ -143,6 +147,47 @@ public sealed class HostSession
         _net.Broadcast(new EffectChanged(_arbiter.NextSeq(), id, (byte)effectType, added, duration, value));
     }
 
+    /// <summary>The host's plant or zombie got hit (it flashes). Batched: one flash per thing per 0.05 s.</summary>
+    public void OnHit(int handle, float flash)
+    {
+        if (InLevel && _ids.TryNetId(handle, out var id) && _alive.ContainsKey(id)) _hits[id] = flash;
+    }
+
+    /// <summary>The host's game popped up a number (damage). Batched; past <see cref="Codec.MaxPopEntries"/> per batch they are dropped.</summary>
+    public void OnNumberPop(float x, float y, string text, uint color, byte moveType)
+    {
+        if (InLevel && _pops.Count < Codec.MaxPopEntries) _pops.Add(new PopEntry(Quant.Pack(x), Quant.Pack(y), text ?? "", color, moveType));
+    }
+
+    /// <summary>The host's wave code ran a cue (a wave started, a huge-wave warning): everyone's screen shows it.</summary>
+    public void OnWave(int wave, bool huge, byte flags, ushort[] sounds, string banner)
+    {
+        if (!InLevel) return;
+        _net.Broadcast(new WaveEvent(_arbiter.NextSeq(), wave, huge, flags, sounds.Length > Codec.MaxWaveSounds ? sounds[..Codec.MaxWaveSounds] : sounds, banner ?? ""));
+        Log?.Invoke($"wave {wave}{(huge ? " (huge)" : "")} {banner}");
+    }
+
+    /// <summary>The host's zombie was mind-controlled, ate garlic and turned to a lane, or changed lane: everyone's does.</summary>
+    public void OnZombieCall(int handle, byte call, int arg, byte flags)
+    {
+        if (!InLevel || !_ids.TryNetId(handle, out var id) || !_alive.ContainsKey(id)) return;
+        _net.Broadcast(new ZombieCall(_arbiter.NextSeq(), id, call, arg, flags));
+    }
+
+    void SendHits()
+    {
+        if (_hits.Count > 0)
+        {
+            _net.Broadcast(new HitFlashes(_arbiter.LastSeq, _hits.Select(kv => new HitEntry(kv.Key, kv.Value)).Take(Codec.MaxHitEntries).ToArray()));
+            _hits.Clear();
+        }
+        if (_pops.Count > 0)
+        {
+            _net.Broadcast(new NumberPops(_arbiter.LastSeq, _pops.ToArray()));
+            _pops.Clear();
+        }
+    }
+
     /// <summary>The host's lawn mower in this lane started: everyone's does.</summary>
     public void OnMowerStarted(int row)
     {
@@ -171,7 +216,7 @@ public sealed class HostSession
             _net.Broadcast(new SunTotal(_arbiter.LastSeq, _lastSun));
         }
         if (SendAnimations && now - _lastAnim >= 0.25) { _lastAnim = now; SendAnimSnapshot(); }
-        if (now - _lastArmor >= 0.05) { _lastArmor = now; SendArmorChanges(); SendPlantStateChanges(); }
+        if (now - _lastArmor >= 0.05) { _lastArmor = now; SendArmorChanges(); SendPlantStateChanges(); SendHits(); }
         if (_snaps.Next(now, _g, _ids) is { } snap)
             _net.Broadcast(snap with { Seq = _arbiter.LastSeq });
         if (now - _lastFingerprint >= FingerprintEvery)

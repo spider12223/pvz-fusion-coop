@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using FusionCoop.Core.Protocol;
 using FusionCoop.Game;
 using HarmonyLib;
 using Il2Cpp;
@@ -16,6 +17,8 @@ namespace FusionCoop.Hooks;
 internal static class Party
 {
     public static bool BlockEffect => JoinerInLevel && !Mod.Join!.AllowLocalEffect;
+    /// <summary>Mind control, garlic and lane changes: only the host's, and the game's own spawn code (it sets the lane).</summary>
+    public static bool BlockZombieCall => JoinerInLevel && !Mod.Join!.AllowLocalAction && !Mod.Join.AllowLocalSpawn && !GameBridge.ActingForHost;
     public static bool JoinerInLevel => Mod.Join is { InLevel: true };
     public static bool InLevel => JoinerInLevel || Mod.Host is { InLevel: true };
     public static bool BlockSpawn => JoinerInLevel && !Mod.Join!.AllowLocalSpawn;
@@ -65,7 +68,21 @@ internal static class SunCollectPatch
 // ---- things the joiner's game must not do by itself ----
 
 [HarmonyPatch(typeof(Board), "NewZombieUpdate")]
-internal static class WavePatch { static bool Prefix() => !Party.BlockSpawn; }
+internal static class WavePatch
+{
+    static bool Prefix(Board __instance, out (int wave, bool huge) __state)
+    {
+        __state = (__instance.theWave, __instance.isHugeWave);
+        if (Party.BlockSpawn) return false; // joiners get the host's zombies and its WaveEvent cues instead
+        if (Mod.Host is { InLevel: true }) WaveCues.Begin();
+        return true;
+    }
+
+    static void Postfix(Board __instance, (int wave, bool huge) __state)
+    {
+        if (WaveCues.Inside) WaveCues.End(__instance, __state.wave, __state.huge);
+    }
+}
 
 [HarmonyPatch(typeof(BoardSpawner), nameof(BoardSpawner.SummonZombies), typeof(int))]
 internal static class SummonPatch { static bool Prefix() => !Party.BlockSpawn; }
@@ -160,6 +177,58 @@ internal static class RemoveEffectPatch
     {
         if (__result) Mod.OnHostEffect(__instance, (int)effectType, false, 0, 0);
     }
+}
+
+// ---- hit flashes and damage numbers: the host's show on every screen ----
+
+[HarmonyPatch]
+internal static class ZombieHitPatch
+{
+    static MethodBase TargetMethod() => AccessTools.DeclaredMethod(typeof(Zombie), nameof(Zombie.TakeDamage));
+    static void Postfix(Zombie __instance) => Mod.OnHostHit(__instance, __instance.flashTime);
+}
+
+[HarmonyPatch(typeof(Plant), nameof(Plant.FlashOnce))]
+internal static class PlantFlashPatch
+{
+    static bool Prefix() => !Party.BlockEffect; // a joiner's own bullet hit doesn't flash: the host's does
+    static void Postfix(Plant __instance) => Mod.OnHostHit(__instance, 0);
+}
+
+[HarmonyPatch(typeof(NumberPopManager), nameof(NumberPopManager.SetPopUp))]
+internal static class NumberPopPatch
+{
+    static bool Prefix() => !Party.BlockEffect;
+    static void Postfix(Vector2 position, string text, Color color, NumberPopManager.MoveType moveType)
+    {
+        if (Mod.Host is not { InLevel: true } h) return;
+        GameBridge.Pops++;
+        h.OnNumberPop(position.x, position.y, text, (uint)(Mathf.Clamp01(color.r) * 255) << 24 | (uint)(Mathf.Clamp01(color.g) * 255) << 16 | (uint)(Mathf.Clamp01(color.b) * 255) << 8 | (uint)(Mathf.Clamp01(color.a) * 255), (byte)moveType);
+    }
+}
+
+// ---- mind control, garlic lanes, lane changes: random or collision-driven, so the host's copy decides ----
+
+[HarmonyPatch(typeof(Zombie), nameof(Zombie.SetMindControl))]
+internal static class MindControlPatch
+{
+    static bool Prefix() => !Party.BlockZombieCall;
+    static void Postfix(Zombie __instance, int controlLevel) => Mod.OnHostZombieCall(__instance, ZombieCalls.MindControl, controlLevel, 0);
+}
+
+[HarmonyPatch(typeof(Zombie), nameof(Zombie.Garliced))]
+internal static class GarlicPatch
+{
+    static bool Prefix() => !Party.BlockZombieCall; // the lane is picked at random: only the host picks
+    static void Postfix(Zombie __instance, bool playSound, bool certainRow) =>
+        Mod.OnHostZombieCall(__instance, ZombieCalls.Garliced, __instance.theZombieRow, (byte)((playSound ? 1 : 0) | (certainRow ? 2 : 0)));
+}
+
+[HarmonyPatch(typeof(Zombie), nameof(Zombie.ChangeRow))]
+internal static class ChangeRowPatch
+{
+    static bool Prefix() => !Party.BlockZombieCall;
+    static void Postfix(Zombie __instance, int theTargetRow, bool force) => Mod.OnHostZombieCall(__instance, ZombieCalls.ChangeRow, theTargetRow, (byte)(force ? 1 : 0));
 }
 
 // ---- lawn mowers: only the host's start by contact; joiners start theirs when the host's did ----

@@ -74,4 +74,26 @@ public readonly record struct EffectChanged(uint Seq, ushort NetId, byte EffectT
 /// <summary>A plant's star level and shield health on the host.</summary>
 public readonly record struct PlantStateEntry(ushort NetId, int Level, int Shield);
 public readonly record struct PlantStateUpdate(uint Seq, PlantStateEntry[] Entries) : IMessage { public MessageType Type => MessageType.PlantStateUpdate; }
+
+/// <summary>Something got hit on the host: a zombie flashes for Flash seconds; a plant flashes once.</summary>
+public readonly record struct HitEntry(ushort NetId, float Flash);
+public readonly record struct HitFlashes(uint Seq, HitEntry[] Entries) : IMessage { public MessageType Type => MessageType.HitFlashes; }
+
+/// <summary>A number the host's game popped up (damage), at a packed world position, with its RGBA color.</summary>
+public readonly record struct PopEntry(ushort X, ushort Y, string Text, uint Color, byte MoveType);
+/// <summary>
+/// The host's wave code ran a cue: wave number and huge flag after it, what it did (<see cref="WaveFlags"/>),
+/// the sounds it played and the banner it showed ("HugeWavePrefab", "" for none).
+/// </summary>
+public readonly record struct WaveEvent(uint Seq, int Wave, bool Huge, byte Flags, ushort[] Sounds, string Banner) : IMessage { public MessageType Type => MessageType.WaveEvent; }
+public static class WaveFlags { public const byte WaveAdded = 1, BigSnow = 2; }
+
+/// <summary>
+/// A zombie method the host's game ran that changes how the zombie looks or where it goes, replayed on joiners
+/// (<see cref="ZombieCalls"/>). Arg: mind-control level, or the lane the zombie goes to. Flags: the call's bool arguments.
+/// </summary>
+public readonly record struct ZombieCall(uint Seq, ushort NetId, byte Call, int Arg, byte Flags) : IMessage { public MessageType Type => MessageType.ZombieCall; }
+public static class ZombieCalls { public const byte MindControl = 1, Garliced = 2, ChangeRow = 3; }
+
+public readonly record struct NumberPops(uint Seq, PopEntry[] Entries) : IMessage { public MessageType Type => MessageType.NumberPops; }
 public readonly record struct PlantSpawned(uint Seq, ushort NetId, int PlantType, byte Col, byte Row) : IMessage { public MessageType Type => MessageType.PlantSpawned; }

@@ -16,9 +16,12 @@ public static class Codec
     public const int MaxAnimEntries = 1000;
     public const int MaxArmorEntries = 1000;
     public const int MaxPlantStateEntries = 1000;
+    public const int MaxHitEntries = 1000;
+    public const int MaxPopEntries = 100;
+    public const int MaxWaveSounds = 8;
 
     // String caps in UTF-16 chars; each char is at most 3 UTF-8 bytes.
-    const int HashChars = 16, VersionChars = 16, NameChars = 16, PasswordChars = 32, ReasonChars = 255;
+    const int HashChars = 16, VersionChars = 16, NameChars = 16, PasswordChars = 32, ReasonChars = 255, PopChars = 16, BannerChars = 32;
     const int MaxStrBytes = 255; // u8 length prefix
     static int Str(int chars) => 1 + Math.Min(chars * 3, MaxStrBytes);
     const int EntitySize = 2 + 1 + 2 + 2 + 8;
@@ -59,6 +62,10 @@ public static class Codec
         MessageType.MowerStarted => 4 + 1,
         MessageType.EffectChanged => 4 + 2 + 1 + 1 + 4 + 4,
         MessageType.PlantStateUpdate => 4 + 2 + MaxPlantStateEntries * (2 + 4 + 4),
+        MessageType.WaveEvent => 4 + 4 + 1 + 1 + 2 + MaxWaveSounds * 2 + Str(BannerChars),
+        MessageType.ZombieCall => 4 + 2 + 1 + 4 + 1,
+        MessageType.HitFlashes => 4 + 2 + MaxHitEntries * (2 + 4),
+        MessageType.NumberPops => 4 + 2 + MaxPopEntries * (2 + 2 + Str(PopChars) + 4 + 1),
         MessageType.BulletSpawned => 4 + 2 + 4 + 1 + 1 + 2 + 2 + 4 + 4 + 4 + 4 + 2 + 1,
         _ => throw new ArgumentOutOfRangeException(nameof(t)),
     };
@@ -102,6 +109,20 @@ public static class Codec
             case PlantStateUpdate x:
                 w.U32(x.Seq); w.U16((ushort)Cap(x.Entries.Length, MaxPlantStateEntries));
                 foreach (var e in x.Entries) { w.U16(e.NetId); w.I32(e.Level); w.I32(e.Shield); }
+                break;
+            case WaveEvent x:
+                w.U32(x.Seq); w.I32(x.Wave); w.Bool(x.Huge); w.U8(x.Flags); w.U16((ushort)Cap(x.Sounds.Length, MaxWaveSounds));
+                foreach (var s in x.Sounds.Take(MaxWaveSounds)) w.U16(s);
+                w.Str(x.Banner, BannerChars);
+                break;
+            case ZombieCall x: w.U32(x.Seq); w.U16(x.NetId); w.U8(x.Call); w.I32(x.Arg); w.U8(x.Flags); break;
+            case HitFlashes x:
+                w.U32(x.Seq); w.U16((ushort)Cap(x.Entries.Length, MaxHitEntries));
+                foreach (var e in x.Entries) { w.U16(e.NetId); w.F32(e.Flash); }
+                break;
+            case NumberPops x:
+                w.U32(x.Seq); w.U16((ushort)Cap(x.Entries.Length, MaxPopEntries));
+                foreach (var e in x.Entries) { w.U16(e.X); w.U16(e.Y); w.Str(e.Text, PopChars); w.U32(e.Color); w.U8(e.MoveType); }
                 break;
             case EffectChanged x: w.U32(x.Seq); w.U16(x.NetId); w.U8(x.EffectType); w.Bool(x.Added); w.F32(x.Duration); w.F32(x.Value); break;
             case ArmorUpdate x:
@@ -167,6 +188,10 @@ public static class Codec
             MessageType.AnimSnapshot => new AnimSnapshot(r.U32(), r.Array(r.U16(), MaxAnimEntries, (ref Reader q) => new AnimEntry(q.U16(), q.I32(), q.U16(), q.U16()))),
             MessageType.MowerStarted => new MowerStarted(r.U32(), r.U8()),
             MessageType.PlantStateUpdate => new PlantStateUpdate(r.U32(), r.Array(r.U16(), MaxPlantStateEntries, (ref Reader q) => new PlantStateEntry(q.U16(), q.I32(), q.I32()))),
+            MessageType.WaveEvent => new WaveEvent(r.U32(), r.I32(), r.Bool(), r.U8(), r.Array(r.U16(), MaxWaveSounds, (ref Reader q) => q.U16()), r.Str(BannerChars)),
+            MessageType.ZombieCall => new ZombieCall(r.U32(), r.U16(), r.U8(), r.I32(), r.U8()),
+            MessageType.HitFlashes => new HitFlashes(r.U32(), r.Array(r.U16(), MaxHitEntries, (ref Reader q) => new HitEntry(q.U16(), q.F32()))),
+            MessageType.NumberPops => new NumberPops(r.U32(), r.Array(r.U16(), MaxPopEntries, (ref Reader q) => new PopEntry(q.U16(), q.U16(), q.Str(PopChars), q.U32(), q.U8()))),
             MessageType.EffectChanged => new EffectChanged(r.U32(), r.U16(), r.U8(), r.Bool(), r.F32(), r.F32()),
             MessageType.ArmorUpdate => new ArmorUpdate(r.U32(), r.Array(r.U16(), MaxArmorEntries, (ref Reader q) => new ArmorEntry(q.U16(), q.I32(), q.I32()))),
             MessageType.LevelEnd => new LevelEnd(r.U32(), r.Bool()),

@@ -49,6 +49,20 @@ public sealed class FakeGameBridge : IGameBridge
         if (added) fx[effectType] = (duration, value); else fx.Remove(effectType);
     }
 
+    public readonly List<(int handle, float flash)> Flashes = new();
+    public readonly List<(float x, float y, string text, uint color, byte moveType)> Pops = new();
+    public void Flash(int handle, float flash) => Flashes.Add((handle, flash));
+    public readonly List<(int wave, bool huge, byte flags, ushort[] sounds, string banner)> Waves = new();
+    public void ApplyWave(int wave, bool huge, byte flags, ushort[] sounds, string banner) => Waves.Add((wave, huge, flags, sounds, banner));
+    public void ShowNumberPop(float x, float y, string text, uint color, byte moveType) => Pops.Add((x, y, text, color, moveType));
+    /// <summary>The game's own hit code flashing something: only allowed when the effect gate is open.</summary>
+    public bool TryLocalFlash(int handle)
+    {
+        if (EffectGate != null && !EffectGate()) return false;
+        Flash(handle, 0.1f);
+        return true;
+    }
+
     /// <summary>Lanes whose lawn mower has started.</summary>
     public readonly List<int> MowersStarted = new();
     public bool StartMower(int row) { if (MowersStarted.Contains(row)) return false; MowersStarted.Add(row); return true; }
@@ -90,6 +104,14 @@ public sealed class FakeGameBridge : IGameBridge
     {
         if (ActionGate != null && !ActionGate()) return false;
         return RunAction(handle, actionId);
+    }
+
+    public readonly List<(int handle, byte call, int arg, byte flags)> ZombieCalls = new();
+    public bool RunZombieCall(int handle, byte call, int arg, byte flags)
+    {
+        if (!_ents.ContainsKey(handle)) return false;
+        ZombieCalls.Add((handle, call, arg, flags));
+        return true;
     }
 
     public bool RunAction(int handle, int actionId)

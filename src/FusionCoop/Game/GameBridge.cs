@@ -55,6 +55,7 @@ internal sealed class GameBridge : IGameBridge
     public void ApplyEffect(int handle, int effectType, bool added, float duration, float value) => Safe(nameof(ApplyEffect), () =>
     {
         var type = (EffectType)effectType;
+        if (Prefs.DevStats.Value) Log.Info($"[effect] {type} {(added ? "on" : "off")} #{handle} as on the host");
         if (_zombies.TryGetValue(handle, out var z) && z != null)
         {
             if (added) EffectManager.SetEffect(z, type, duration, value); else z.RemoveBuff(type);
@@ -83,6 +84,76 @@ internal sealed class GameBridge : IGameBridge
         if (p.theLevel != level) p.theLevel = level;
         if (p.theShieldHealth != shield) p.theShieldHealth = shield;
     }
+
+    /// <summary>Joiner: the host's mind control, garlic lane or lane change, through the zombie's own (virtual) method.</summary>
+    public bool RunZombieCall(int handle, byte call, int arg, byte flags) => Safe(nameof(RunZombieCall), () =>
+    {
+        if (!_zombies.TryGetValue(handle, out var z) || z == null) return false;
+        switch (call)
+        {
+            case ZombieCalls.MindControl:
+                if (!z.isMindControlled) z.SetMindControl(arg);
+                break;
+            case ZombieCalls.Garliced when arg is >= 0 and < 16:
+                z.Garliced((flags & 1) != 0, (flags & 2) != 0);
+                // Garliced picks a random lane and calls ChangeRow (lane and draw layer) itself: the host's lane wins
+                if (z.theZombieRow != arg) z.ChangeRow(arg, true);
+                z.theZombieRow = arg;
+                break;
+            case ZombieCalls.ChangeRow when arg is >= 0 and < 16:
+                z.ChangeRow(arg, (flags & 1) != 0);
+                break;
+            default:
+                return false;
+        }
+        Log.Info($"[zombie] call {call} arg {arg} on {z.theZombieType} as on the host, now lane {z.theZombieRow}");
+        return true;
+    }, false);
+
+    /// <summary>Joiner: the host's hit: a zombie flashes as long as the host's does; a plant flashes once.</summary>
+    /// <summary>Dev counters: hits and numbers sent (host) or shown for the host (joiner); the last zombie flash time.</summary>
+    internal static int Hits, Pops;
+    internal static float LastFlash;
+
+    public void Flash(int handle, float flash) => Safe(nameof(Flash), () =>
+    {
+        Hits++;
+        if (flash > 0) LastFlash = flash;
+        if (_zombies.TryGetValue(handle, out var z) && z != null) z.flashTime = flash;
+        else if (_plants.TryGetValue(handle, out var p) && p != null) p.FlashOnce();
+        return 0;
+    }, 0);
+
+    /// <summary>Joiner: the host's damage number, through the game's own pop-up code.</summary>
+    public void ShowNumberPop(float x, float y, string text, uint color, byte moveType) => Safe(nameof(ShowNumberPop), () =>
+    {
+        if (NumberPopManager.Instance is not { } pops || Board.Instance == null) return 0;
+        if (GameAPP.config is { damagePop: false }) return 0; // this player turned damage numbers off
+        Pops++;
+        var c = new Color((color >> 24 & 255) / 255f, (color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f);
+        pops.SetPopUp(Board.Instance, new Vector2(x, y), text, c, (NumberPopManager.MoveType)moveType);
+        return 0;
+    }, 0);
+
+    /// <summary>Joiner: the host's wave cue: wave number for the progress bar, the wave event, sounds, snow and banner.</summary>
+    public void ApplyWave(int wave, bool huge, byte flags, ushort[] sounds, string banner) => Safe(nameof(ApplyWave), () =>
+    {
+        if (Board.Instance is not { } b) return 0;
+        b.theWave = wave;
+        b.isHugeWave = huge;
+        if ((flags & WaveFlags.WaveAdded) != 0) EventManager.TriggerEvent(GameEvent.BoardWaveAdd);
+        if ((flags & WaveFlags.BigSnow) != 0) SnowMap.Instance?.BigSnow();
+        foreach (var s in sounds) GameAPP.PlaySound(s);
+        // only the game's own wave banners (the host names one; nothing else gets loaded)
+        if (banner.EndsWith("WavePrefab") && banner.All(char.IsLetterOrDigit) && Resources.Load<GameObject>("Board/RSP/" + banner) is { } prefab)
+        {
+            var go = UnityEngine.Object.Instantiate(prefab);
+            go.name = banner;
+            go.transform.SetParent(b.transform);
+        }
+        Log.Info($"[wave] {wave}{(huge ? " huge" : "")} as on the host {banner}");
+        return 0;
+    }, 0);
 
     /// <summary>Joiner: start this lane's mower because the host's started (its own contact never starts it).</summary>
     public bool StartMower(int row) => Safe(nameof(StartMower), () =>

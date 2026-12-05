@@ -112,12 +112,30 @@ public sealed class Mod : MelonMod
     public override void OnApplicationQuit() => Leave(null);
 
     static readonly HashSet<int> _mowersAnnounced = new();
+    internal static bool MowerGone(int lane) => _mowersAnnounced.Contains(lane);
     static readonly Dictionary<(int handle, int type), (double at, bool added, float value)> _effectSent = new();
 
     /// <summary>
     /// The host's plant or zombie got or lost a status effect: tell everyone. Some effects are refreshed every frame,
     /// so the same (entity, effect, state) is sent at most 4 times a second.
     /// </summary>
+    /// <summary>The host's zombie (flashing for <paramref name="flash"/> s) or plant got hit.</summary>
+    internal static void OnHostHit(UnityEngine.Object entity, float flash)
+    {
+        if (Host is not { InLevel: true } h || entity == null) return;
+        h.OnHit(Bridge.HandleOf(entity), flash);
+        GameBridge.Hits++;
+        if (flash > 0) GameBridge.LastFlash = flash;
+    }
+
+    /// <summary>The host's zombie was mind-controlled, ate garlic, or changed lane (<see cref="ZombieCalls"/>).</summary>
+    internal static void OnHostZombieCall(Zombie z, byte call, int arg, byte flags)
+    {
+        if (Host is not { InLevel: true } h || z == null) return;
+        h.OnZombieCall(Bridge.HandleOf(z), call, arg, flags);
+        if (Prefs.DevStats.Value) Log.Info($"[zombie] host call {call} arg {arg} flags {flags} on {z.theZombieType}");
+    }
+
     internal static void OnHostEffect(UnityEngine.Object entity, int type, bool added, float duration, float value)
     {
         if (Host is not { InLevel: true } h || entity == null) return;
@@ -126,6 +144,7 @@ public sealed class Mod : MelonMod
         if (_effectSent.TryGetValue((handle, type), out var last) && last.added == added && Math.Abs(last.value - value) < 0.001f && now - last.at < 0.25) return;
         _effectSent[(handle, type)] = (now, added, value);
         h.OnEffect(handle, type, added, duration, value);
+        if (Prefs.DevStats.Value) Log.Info($"[effect] host {(EffectType)type} {(added ? "on" : "off")} #{handle} {duration:F1}s {value:F2}");
     }
 
     /// <summary>The host's mower in this lane just started (by contact or by StartMove): tell everyone once.</summary>
@@ -143,6 +162,7 @@ public sealed class Mod : MelonMod
         Bridge.ResetHandles();
         _mowersAnnounced.Clear();
         _effectSent.Clear();
+        WaveCues.Reset();
         Bridge.LevelSpeed = lvl.Speed;
         if (!Host.StartLevel(lvl)) Bridge.ReturnToMenu();
     }

@@ -400,6 +400,65 @@ public class SessionTests
     }
 
     [Fact]
+    public void Hit_flashes_and_damage_numbers_show_on_every_screen()
+    {
+        var h = InLevel();
+        int z = h.HostGame.SpawnZombie(3, 1, 8);
+        int pea = h.HostGame.Place(1, 2, 2);
+        h.Run(0.2);
+        h.Host.OnHit(z, 0.1f);
+        h.Host.OnHit(z, 0.1f);                              // two hits in one batch: one flash
+        h.Host.OnHit(pea, 0);
+        h.Host.OnNumberPop(5.5f, 1.25f, "120", 0xFF0000FF, 1);
+        h.Run(0.1);
+        foreach (var g in h.JoinGames)
+        {
+            int copy = g.Entities.Single(e => e.Value.Kind == EntityKind.Zombie).Key;
+            Assert.Equal(new[] { (copy, 0.1f) }, g.Flashes.Where(f => f.handle == copy));
+            Assert.Contains(g.Flashes, f => f.handle == g.CellHandle(2, 2));
+            var pop = Assert.Single(g.Pops);
+            Assert.Equal(("120", 0xFF0000FFu, (byte)1), (pop.text, pop.color, pop.moveType));
+            Assert.Equal(5.5f, pop.x, 2);
+            Assert.Equal(1.25f, pop.y, 2);
+            Assert.False(g.TryLocalFlash(copy));            // a joiner's own hit code doesn't flash or pop numbers
+        }
+    }
+
+    [Fact]
+    public void Mind_control_and_garlic_lane_follow_the_host()
+    {
+        var h = InLevel();
+        int z = h.HostGame.SpawnZombie(3, 1, 8);
+        h.Run(0.2);
+        h.Host.OnZombieCall(z, ZombieCalls.MindControl, 0, 0);       // ate a Hypno-shroom on the host
+        h.Host.OnZombieCall(z, ZombieCalls.Garliced, 2, 1);           // ate garlic and turned to lane 2
+        h.Run(0.1);
+        foreach (var g in h.JoinGames)
+        {
+            int copy = g.Entities.Single(e => e.Value.Kind == EntityKind.Zombie).Key;
+            Assert.Equal(new[] { (copy, ZombieCalls.MindControl, 0, (byte)0), (copy, ZombieCalls.Garliced, 2, (byte)1) }, g.ZombieCalls);
+            Assert.False(g.TryLocalAction(copy, 1));                  // a joiner's own garlic bite picks no lane
+        }
+    }
+
+    [Fact]
+    public void Wave_cues_play_on_every_screen()
+    {
+        var h = InLevel();
+        h.Host.OnWave(9, huge: true, 0, new ushort[] { 32 }, "HugeWavePrefab");          // "a huge wave is approaching"
+        h.Host.OnWave(10, huge: false, WaveFlags.WaveAdded, new ushort[] { 35 }, "");     // the siren as it arrives
+        h.Run(0.1);
+        foreach (var g in h.JoinGames)
+        {
+            Assert.Equal(2, g.Waves.Count);
+            Assert.Equal((9, true, (byte)0, "HugeWavePrefab"), (g.Waves[0].wave, g.Waves[0].huge, g.Waves[0].flags, g.Waves[0].banner));
+            Assert.Equal(new ushort[] { 32 }, g.Waves[0].sounds);
+            Assert.Equal((10, WaveFlags.WaveAdded), (g.Waves[1].wave, g.Waves[1].flags));
+            Assert.Equal(new ushort[] { 35 }, g.Waves[1].sounds);
+        }
+    }
+
+    [Fact]
     public void Plant_star_level_and_shield_follow_the_host()
     {
         var h = InLevel();

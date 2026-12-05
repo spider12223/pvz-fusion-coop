@@ -67,9 +67,9 @@ public sealed class JoinSession
     public bool AllowLocalSpawn => !InLevel || _spawnCmd;
     public bool AllowLocalDeath => !InLevel || _deathCmd;
     public bool AllowLocalLevelEnd => !InLevel || _endCmd;
-    /// <summary>One-off actions (explosions) run only when the host's copy ran them.</summary>
+    /// <summary>One-off actions (explosions, mind control, garlic, lane changes) run only when the host's copy ran them.</summary>
     public bool AllowLocalAction => !InLevel || _actionCmd;
-    /// <summary>Status effects (freeze, slow, butter...) change only when the host's copy's did.</summary>
+    /// <summary>Status effects (freeze, slow, butter...), hit flashes and damage numbers happen only when the host's did.</summary>
     public bool AllowLocalEffect => !InLevel || _effectCmd;
     public bool AllowSave => false;
 
@@ -182,6 +182,24 @@ public sealed class JoinSession
                 foreach (var e in ps.Entries)
                     if (_ids.TryHandle(e.NetId, out var psHandle)) _g.ApplyPlantState(psHandle, e.Level, e.Shield);
                 break;
+            case WaveEvent we:
+                if (!InLevel) break;
+                _effectCmd = true;
+                try { _g.ApplyWave(we.Wave, we.Huge, we.Flags, we.Sounds, we.Banner); }
+                finally { _effectCmd = false; }
+                break;
+            case HitFlashes hf:
+                if (!InLevel) break;
+                _effectCmd = true;
+                try { foreach (var e in hf.Entries) if (_ids.TryHandle(e.NetId, out var hitHandle)) _g.Flash(hitHandle, e.Flash); }
+                finally { _effectCmd = false; }
+                break;
+            case NumberPops np:
+                if (!InLevel) break;
+                _effectCmd = true;
+                try { foreach (var e in np.Entries) _g.ShowNumberPop(Quant.Unpack(e.X), Quant.Unpack(e.Y), e.Text, e.Color, e.MoveType); }
+                finally { _effectCmd = false; }
+                break;
             case EffectChanged ec:
                 if (!InLevel || !_ids.TryHandle(ec.NetId, out var fxHandle)) break;
                 _effectCmd = true;
@@ -198,6 +216,12 @@ public sealed class JoinSession
                 if (!InLevel || !_ids.TryHandle(a.NetId, out var ah)) break;
                 _actionCmd = true;
                 try { if (!_g.RunAction(ah, a.ActionId)) Log?.Invoke($"action {a.ActionId} could not run on {a.NetId}"); }
+                finally { _actionCmd = false; }
+                break;
+            case ZombieCall zc:
+                if (!InLevel || !_ids.TryHandle(zc.NetId, out var zch)) break;
+                _actionCmd = true;
+                try { if (!_g.RunZombieCall(zch, zc.Call, zc.Arg, zc.Flags)) Log?.Invoke($"zombie call {zc.Call} could not run on {zc.NetId}"); }
                 finally { _actionCmd = false; }
                 break;
             case Died d:

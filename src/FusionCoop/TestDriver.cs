@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using FusionCoop.Core.Sync;
 using FusionCoop.Game;
 using FusionCoop.Hooks;
@@ -23,12 +24,13 @@ internal static class TestDriver
         double now = Time.realtimeSinceStartupAsDouble;
         try
         {
+            if (GameAPP.config is { damagePop: false } cfg) cfg.damagePop = true; // tests check damage numbers too
             if (role == "host") Host(now); else Join(now);
             if (Party.InLevel && now - _lastLog >= 5)
             {
                 _lastLog = now;
                 var b = Mod.Bridge;
-                Log.Info($"[test] {role} t={now:F0} plants={Count(b.PlantGrid())} zombies={b.ZombieCount} sun={b.Sun} fp={LawnFingerprint.Of(b):X16} outOfSync={Mod.Join?.OutOfSync} speed={Time.timeScale}");
+                Log.Info($"[test] {role} t={now:F0} plants={Count(b.PlantGrid())} zombies={b.ZombieCount} sun={b.Sun} fp={LawnFingerprint.Of(b):X16} outOfSync={Mod.Join?.OutOfSync} speed={Time.timeScale} wave={Board.Instance?.theWave} hits={GameBridge.Hits} pops={GameBridge.Pops} flash={GameBridge.LastFlash:F2}");
                 Log.Info($"[test] {role} zombies: {b.DumpZombies()}");
             }
         }
@@ -56,10 +58,19 @@ internal static class TestDriver
                 // lane 2 gets a Snow Pea so slowing effects are exercised; the rest plain Peashooters
                 CreatePlant.Instance.SetPlant(1, _placed, _placed == 2 ? PlantType.SnowPeaShooter : PlantType.Peashooter, null, default, true, true, null, null);
                 Log.Info($"[test] host planted at 1,{_placed}");
+                if (_placed == 4)
+                {
+                    // a Garlic (lane changes are random) and a Hypno-shroom (mind control) for zombies to bite
+                    CreatePlant.Instance.SetPlant(5, 1, PlantType.Garlic, null, default, true, true, null, null);
+                    CreatePlant.Instance.SetPlant(5, 3, PlantType.HypnoShroom, null, default, true, true, null, null);
+                    Log.Info("[test] host planted a garlic at 5,1 and a hypno-shroom at 5,3");
+                }
                 _placed++; _at = now + 3; _nextBomb = now + 20; _nextMower = now + 30; break;
             case 4 when _placed >= 5 && now >= _nextMower && _mowerTests < 2 && Board.Instance != null:
-                // a zombie right at the house: the host's mower in that lane must start on every screen
-                int lane = _mowerTests == 0 ? 0 : 4;
+                // a zombie right at the house: the host's mower in that lane must start on every screen.
+                // Only lanes that still have their mower, or the level is lost.
+                int lane = Enumerable.Range(0, 5).FirstOrDefault(l => !Mod.MowerGone(l), -1);
+                if (lane < 0) { _mowerTests = 2; break; }
                 CreateZombie.Instance.SetZombie(lane, ZombieType.NormalZombie, GameAPP.mower_x + 0.4f, false, false);
                 Log.Info($"[test] host zombie at the house in lane {lane}");
                 _mowerTests++; _nextMower = now + 25; break;

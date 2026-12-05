@@ -37,6 +37,10 @@ public class StackedLawnTests
         public void ApplyEffect(int handle, int effectType, bool added, float duration, float value) { }
         public bool TryReadPlantState(int handle, out int level, out int shield) { level = shield = 0; return false; }
         public void ApplyPlantState(int handle, int level, int shield) { }
+        public void Flash(int handle, float flash) { }
+        public bool RunZombieCall(int handle, byte call, int arg, byte flags) => false;
+        public void ShowNumberPop(float x, float y, string text, uint color, byte moveType) { }
+        public void ApplyWave(int wave, bool huge, byte flags, ushort[] sounds, string banner) { }
         public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into) => into.Clear();
         public void ApplyCorrection(int handle, float x, float y, long hp) { }
         public int SpawnPlant(int plantType, int col, int row) => -1;

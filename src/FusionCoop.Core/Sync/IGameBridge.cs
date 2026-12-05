@@ -57,6 +57,8 @@ public interface IGameBridge
     int HowDied(int handle);
     /// <summary>Joiner: run the one-off action the host's copy ran (an explosion). False if this game can't.</summary>
     bool RunAction(int handle, int actionId);
+    /// <summary>Joiner: run the host's zombie call (<see cref="ZombieCalls"/>) on this zombie. False if it could not.</summary>
+    bool RunZombieCall(int handle, byte call, int arg, byte flags);
     /// <summary>Joiner: play at this game speed (the host's).</summary>
     void SetSpeed(float speed);
     /// <summary>Dev builds: what this plant's or zombie's animator is playing.</summary>
@@ -75,6 +77,13 @@ public interface IGameBridge
     bool TryReadPlantState(int handle, out int level, out int shield);
     /// <summary>Joiner: bring the plant to the host's star level (the game's own upgrade, free) and shield.</summary>
     void ApplyPlantState(int handle, int level, int shield);
+
+    /// <summary>Joiner: the host's hit: a zombie flashes for <paramref name="flash"/> seconds, a plant flashes once.</summary>
+    void Flash(int handle, float flash);
+    /// <summary>Joiner: pop up a number (damage) exactly as the host's game did.</summary>
+    void ShowNumberPop(float x, float y, string text, uint color, byte moveType);
+    /// <summary>Joiner: the host's wave cue: set the wave number, play its sounds, show its banner.</summary>
+    void ApplyWave(int wave, bool huge, byte flags, ushort[] sounds, string banner);
     void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into);
     void ApplyCorrection(int handle, float x, float y, long hp);
     IEnumerable<(int col, int row, int plantType)> PlantGrid();

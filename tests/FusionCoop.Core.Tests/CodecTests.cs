@@ -47,6 +47,10 @@ public class CodecTests
         new MowerStarted(25, 3),
         new EffectChanged(26, 601, 2, true, 4.5f, 1f),
         new PlantStateUpdate(27, new[] { new PlantStateEntry(7, 2, 0), new PlantStateEntry(8, 0, 400) }),
+        new WaveEvent(30, 10, true, WaveFlags.WaveAdded, new ushort[] { 32, 35 }, "HugeWavePrefab"),
+        new ZombieCall(31, 77, ZombieCalls.Garliced, 3, 1),
+        new HitFlashes(28, new[] { new HitEntry(7, 0.1f), new HitEntry(9, 0f) }),
+        new NumberPops(29, new[] { new PopEntry(100, 200, "1200", 0xFF0000FF, 1), new PopEntry(0, ushort.MaxValue, "", 0, 0) }),
     }.Select(m => new object[] { m });
 
     // The largest legal sample per message type.
@@ -88,6 +92,10 @@ public class CodecTests
         new MowerStarted(uint.MaxValue, 255),
         new EffectChanged(uint.MaxValue, ushort.MaxValue, 255, true, float.MaxValue, float.MaxValue),
         new PlantStateUpdate(uint.MaxValue, Enumerable.Range(0, Codec.MaxPlantStateEntries).Select(i => new PlantStateEntry((ushort)i, int.MaxValue, int.MinValue)).ToArray()),
+        new WaveEvent(uint.MaxValue, int.MaxValue, true, 255, Enumerable.Repeat(ushort.MaxValue, Codec.MaxWaveSounds).ToArray(), new string('一', 40)),
+        new ZombieCall(uint.MaxValue, ushort.MaxValue, 255, int.MinValue, 255),
+        new HitFlashes(uint.MaxValue, Enumerable.Range(0, Codec.MaxHitEntries).Select(i => new HitEntry((ushort)i, float.MaxValue)).ToArray()),
+        new NumberPops(uint.MaxValue, Enumerable.Range(0, Codec.MaxPopEntries).Select(i => new PopEntry(ushort.MaxValue, ushort.MaxValue, new string('一', 40), uint.MaxValue, 255)).ToArray()),
     }.Select(m => new object[] { m });
 
     [Fact]
