@@ -467,7 +467,7 @@ internal sealed class GameBridge : IGameBridge
         _zombies.Clear();
         var board = Board.Instance;
         if (board == null) return;
-        foreach (var p in board.boardEntity.plantArray)
+        foreach (var p in board.boardEntity.plants)
         {
             if (p == null || p.dying) continue;
             int h = HandleOf(p);
@@ -562,7 +562,7 @@ internal sealed class GameBridge : IGameBridge
     {
         var board = Board.Instance;
         if (board == null) yield break;
-        foreach (var p in board.boardEntity.plantArray)
+        foreach (var p in board.boardEntity.plants)
             if (p != null && !p.dying) yield return (p.thePlantColumn, p.thePlantRow, (int)p.thePlantType);
     }
 

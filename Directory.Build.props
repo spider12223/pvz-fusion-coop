@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <GamePath>C:\Games\PvZF41</GamePath>
+    <GamePath>C:\Games\PvZF42</GamePath>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

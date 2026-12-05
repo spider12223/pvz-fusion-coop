@@ -90,7 +90,7 @@ public static class HookList
         new("Il2Cpp.Board", "zombieArray"),
         new("Il2Cpp.Board", "boardEntity"),
         new("Il2Cpp.Board", "boardTag"),
-        new("Il2Cpp.BoardEntity", "plantArray"),
+        new("Il2Cpp.BoardEntity", "plants"),
         new("Il2Cpp.Mouse", "Instance"),
         new("Il2Cpp.CreatePlant", "Instance"),
         new("Il2Cpp.CreatePlant", "CheckMix", "int", "int", "PlantType", "TravelRoguePlantData"),
