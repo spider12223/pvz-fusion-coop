@@ -29,6 +29,8 @@ public sealed class Mod : MelonMod
     {
         "AddPlantAlmanacStrings", "AddPlantName", "AddZombieAlmanacStrings", "AddZombieName",
         "RegisterCustomBuff", "RegisterCustomDebuff", "RegisterCustomMixBombFusion", "AddBuffName",
+        // lookups by that same text: a mod asking for its buff by the Chinese name must find the English one registered
+        "GetAdvBuffByString", "GetUltiBuffByString", "GetTravelDebuffByString", "GetTravelUnlocksByString",
     };
 
     static Dictionary<string, string> _english = new();
