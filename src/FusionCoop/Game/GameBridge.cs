@@ -42,6 +42,15 @@ internal sealed class GameBridge : IGameBridge
 
     public void SetSpeed(float speed) => LevelSpeed = speed;
 
+    public void ApplyAnim(int handle, in AnimInfo anim)
+    {
+        Entity? e = _zombies.TryGetValue(handle, out var z) && z != null ? z : _plants.TryGetValue(handle, out var p) && p != null ? p : null;
+        var a = e == null ? null : e.anim;
+        if (a == null || !a.isActiveAndEnabled) return;
+        a.speed = anim.Speed;
+        a.Play(anim.StateHash, 0, anim.NormalizedTime);
+    }
+
     public bool TryReadAnim(int handle, out AnimInfo anim)
     {
         anim = default;

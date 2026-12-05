@@ -44,8 +44,11 @@ public sealed class HostSession
     /// <summary>Dev builds: also send bullet positions in snapshots so joiners can measure bullet drift.</summary>
     public bool IncludeBulletsInSnapshots { get => _snaps.IncludeBullets; set => _snaps.IncludeBullets = value; }
 
-    /// <summary>Dev builds: send what every plant's and zombie's animator plays, 4 times a second, for the animation check.</summary>
-    public bool SendAnimations { get; set; }
+    /// <summary>
+    /// Send what every plant's and zombie's animator plays, 4 times a second, so joiners show the same pose
+    /// (each game starts a walk cycle at its own point otherwise).
+    /// </summary>
+    public bool SendAnimations { get; set; } = true;
     double _lastAnim;
     public bool InLevel { get; private set; }
     /// <summary>Things worth showing the player.</summary>

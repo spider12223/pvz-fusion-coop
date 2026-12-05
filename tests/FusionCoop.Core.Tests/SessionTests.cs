@@ -314,7 +314,6 @@ public class SessionTests
     public void Animation_check_compares_clip_phase_and_speed_with_the_host()
     {
         var h = InLevel();
-        h.Host.SendAnimations = true;
         int z1 = h.HostGame.SpawnZombie(3, 1, 8), z2 = h.HostGame.SpawnZombie(3, 2, 8);
         h.Run(0.2);
         var jg = h.JoinGames[0];
@@ -324,12 +323,34 @@ public class SessionTests
         jg.Anims[copies[0]] = new AnimInfo(11, 3.30f, 1f);   // same clip, 0.05 of a cycle ahead
         jg.Anims[copies[1]] = new AnimInfo(22, 0.5f, 1.5f);  // another clip, and faster
         h.Joiners[0].ResetStats();
-        h.Run(0.3);
         var a = h.Joiners[0].AnimStats[EntityKind.Zombie];
-        Assert.True(a.Samples >= 2);
+        h.RunUntil(() => a.Samples >= 2, 1, "one animation comparison"); // measured before the joiner corrects itself
+        Assert.Equal(2, a.Samples);
         Assert.Equal(0.5f, a.SameClipShare, 2);
         Assert.Equal(0.05f, a.MeanPhaseDiff, 2);
         Assert.Equal(0.5f, a.SpeedMismatchShare, 2);
+    }
+
+    [Fact]
+    public void Joiner_animations_take_the_hosts_clip_frame_and_speed()
+    {
+        var h = InLevel();
+        int z1 = h.HostGame.SpawnZombie(3, 1, 8), z2 = h.HostGame.SpawnZombie(3, 2, 8), z3 = h.HostGame.SpawnZombie(3, 3, 8);
+        h.Run(0.2);
+        var jg = h.JoinGames[0];
+        var copies = jg.Entities.Where(e => e.Value.Kind == EntityKind.Zombie).OrderBy(e => e.Value.Row).Select(e => e.Key).ToArray();
+        h.HostGame.Anims[z1] = new AnimInfo(11, 0.25f, 1f);
+        h.HostGame.Anims[z2] = new AnimInfo(11, 0.60f, 1f);
+        h.HostGame.Anims[z3] = new AnimInfo(11, 0.40f, 1f);
+        jg.Anims[copies[0]] = new AnimInfo(11, 0.255f, 1f);  // within 0.02 of a cycle: leave it alone (no visible pop)
+        jg.Anims[copies[1]] = new AnimInfo(11, 0.10f, 1f);   // the screenshots: same walk, different pose
+        jg.Anims[copies[2]] = new AnimInfo(22, 0.40f, 0.5f); // another clip, slower
+        h.Run(0.3);
+        Assert.Equal(0.255f, jg.Anims[copies[0]].NormalizedTime, 3);
+        Assert.Equal((11, 1f), (jg.Anims[copies[1]].StateHash, jg.Anims[copies[1]].Speed));
+        Assert.Equal(0.60f, jg.Anims[copies[1]].NormalizedTime, 2);
+        Assert.Equal((11, 1f), (jg.Anims[copies[2]].StateHash, jg.Anims[copies[2]].Speed));
+        Assert.Equal(0.40f, jg.Anims[copies[2]].NormalizedTime, 2);
     }
 
     [Fact]

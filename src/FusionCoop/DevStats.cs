@@ -22,7 +22,6 @@ internal static class DevStats
         if (Mod.Host is { } h)
         {
             h.IncludeBulletsInSnapshots = true;
-            h.SendAnimations = true;
             _lines = new[] { "FusionCoop dev stats: you are the host (the reference everyone is measured against)" };
             return;
         }

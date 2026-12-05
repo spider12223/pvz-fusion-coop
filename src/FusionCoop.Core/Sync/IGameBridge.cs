@@ -61,6 +61,8 @@ public interface IGameBridge
     void SetSpeed(float speed);
     /// <summary>Dev builds: what this plant's or zombie's animator is playing.</summary>
     bool TryReadAnim(int handle, out AnimInfo anim);
+    /// <summary>Joiner: play the host's animation state, from the host's point in it, at the host's speed.</summary>
+    void ApplyAnim(int handle, in AnimInfo anim);
     void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into);
     void ApplyCorrection(int handle, float x, float y, long hp);
     IEnumerable<(int col, int row, int plantType)> PlantGrid();

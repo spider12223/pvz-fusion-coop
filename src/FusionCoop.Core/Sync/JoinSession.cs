@@ -197,7 +197,9 @@ public sealed class JoinSession
                     if (!_ids.TryHandle(e.NetId, out var animHandle) || !_g.TryReadAnim(animHandle, out var mine)) continue;
                     var kind = _read.FirstOrDefault(x => x.handle == animHandle).kind;
                     if (kind == 0) continue;
-                    _anim[kind].Add(new AnimInfo(e.StateHash, e.Phase / (float)ushort.MaxValue, e.SpeedX100 / 100f), mine);
+                    var host = new AnimInfo(e.StateHash, e.Phase / (float)ushort.MaxValue, e.SpeedX100 / 100f);
+                    _anim[kind].Add(host, mine);
+                    if (AnimOff(host, mine)) _g.ApplyAnim(animHandle, host);
                 }
                 break;
             case Resync r: ApplyResync(r); break;
@@ -232,6 +234,14 @@ public sealed class JoinSession
             float dx = Quant.Unpack(e.X) - mine.x, dy = Quant.Unpack(e.Y) - mine.y;
             _stats[e.Kind].Add(MathF.Sqrt(dx * dx + dy * dy), e.Hp != mine.hp, e.NetId);
         }
+    }
+
+    /// <summary>Another clip, another speed, or more than 2% of a cycle apart (smaller jumps would show as a pop).</summary>
+    static bool AnimOff(in AnimInfo host, in AnimInfo mine)
+    {
+        if (host.StateHash != mine.StateHash || MathF.Abs(host.Speed - mine.Speed) > 0.05f) return true;
+        float d = MathF.Abs(host.NormalizedTime - (mine.NormalizedTime - MathF.Floor(mine.NormalizedTime)));
+        return MathF.Min(d, 1 - d) > 0.02f;
     }
 
     void CheckFingerprint(in Fingerprint f)

@@ -20,6 +20,8 @@ public sealed class FakeGameBridge : IGameBridge
     /// <summary>What each entity's animator plays: (state hash, normalized time, playback speed).</summary>
     public readonly Dictionary<int, AnimInfo> Anims = new();
     public bool TryReadAnim(int handle, out AnimInfo anim) => Anims.TryGetValue(handle, out anim);
+    public readonly List<(int handle, AnimInfo anim)> AnimApplied = new();
+    public void ApplyAnim(int handle, in AnimInfo anim) { Anims[handle] = anim; AnimApplied.Add((handle, anim)); }
     public void SetSpeed(float speed) => Speed = speed;
     /// <summary>When set and false, the game's own spawns are blocked (what the mod's patch does on joiners).</summary>
     public Func<bool>? SpawnGate;
