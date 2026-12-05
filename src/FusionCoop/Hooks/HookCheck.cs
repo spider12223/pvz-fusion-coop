@@ -21,6 +21,17 @@ public static class HookCheck
 
     public static List<HookTarget> Missing() => HookList.All.Where(t => !Exists(t)).ToList();
 
+    /// <summary>
+    /// Entries written without parameters that match no parameterless method but do match methods with
+    /// parameters: a mistake in the list, not a game change. Logged separately so it is obvious which.
+    /// </summary>
+    public static List<HookTarget> MissingArgs() => HookList.All.Where(t =>
+    {
+        if (t.Args is { Length: > 0 } || Exists(t)) return false;
+        var type = GameAssembly?.GetType(t.Class);
+        return type != null && type.GetMethods(All).Any(m => m.Name == t.Member);
+    }).ToList();
+
     public static bool Exists(HookTarget t)
     {
         try

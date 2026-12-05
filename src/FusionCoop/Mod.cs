@@ -54,6 +54,8 @@ public sealed class Mod : MelonMod
         {
             Broken = $"This mod does not match your game version (missing: {string.Join(", ", missing)}).";
             Log.Warn(Broken);
+            foreach (var t in HookCheck.MissingArgs())
+                Log.Warn($"HookList entry {t} has no parameter list, but the game's {t.Member} takes parameters: list them in HookList.cs");
         }
         var sw = System.Diagnostics.Stopwatch.StartNew();
         ActionHooks.Apply(HarmonyInstance);

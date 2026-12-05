@@ -46,7 +46,7 @@ public static class HookList
         new("Il2Cpp.Plant", "Die", "DieReason"),
         new("Il2Cpp.Plant", "Crashed", "int", "int", "Zombie"),
         new("Il2Cpp.SaveInfo", "SavePlayerData"),
-        new("Il2Cpp.Mower", "OnTriggerStay2D"),
+        new("Il2Cpp.Mower", "OnTriggerStay2D", "Collider2D"),
         new("Il2Cpp.Mower", "StartMove"),
         new("Il2Cpp.Mower", "started"),
         new("Il2Cpp.Mower", "theMowerRow"),
