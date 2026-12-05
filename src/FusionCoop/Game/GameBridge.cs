@@ -40,6 +40,21 @@ internal sealed class GameBridge : IGameBridge
 
     public string GameVersion => Application.version;
 
+    public void SetSpeed(float speed) => LevelSpeed = speed;
+
+    /// <summary>The game's fastest speed option (GameSpeedMgr.Gears), 3 if the list isn't available.</summary>
+    public static float MaxGear()
+    {
+        try
+        {
+            var gears = GameSpeedMgr.Gears;
+            float max = 0;
+            if (gears != null) foreach (var g in gears) max = Math.Max(max, g);
+            return max > 0 ? max : 3f;
+        }
+        catch (Exception) { return 3f; }
+    }
+
     public LevelInfo? CurrentLevel =>
         Board.Instance == null ? null
         : new LevelInfo((int)GameAPP.theBoardType, GameAPP.theBoardLevel, 0, Time.timeScale > 0 ? Time.timeScale : 1f, Array.Empty<byte>());

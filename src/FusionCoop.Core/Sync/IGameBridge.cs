@@ -54,6 +54,8 @@ public interface IGameBridge
     int HowDied(int handle);
     /// <summary>Joiner: run the one-off action the host's copy ran (an explosion). False if this game can't.</summary>
     bool RunAction(int handle, int actionId);
+    /// <summary>Joiner: play at this game speed (the host's).</summary>
+    void SetSpeed(float speed);
     void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into);
     void ApplyCorrection(int handle, float x, float y, long hp);
     IEnumerable<(int col, int row, int plantType)> PlantGrid();

@@ -1,5 +1,6 @@
 using System;
 using FusionCoop.Core.Sync;
+using FusionCoop.Game;
 using FusionCoop.Hooks;
 using Il2Cpp;
 using UnityEngine;
@@ -46,7 +47,11 @@ internal static class TestDriver
                 h.TryStartBattle(force: true);
                 Mod.Instance?.PressLetsRock();
                 _at = now + 2; _step = 3; break;
-            case 3 when now >= _at && Board.Instance != null: Board.Instance.theSun = 5000; _at = now + 3; _step = 4; break;
+            case 3 when now >= _at && Board.Instance != null:
+                Board.Instance.theSun = 5000;
+                Time.timeScale = GameBridge.MaxGear(); // tests run at the top speed: faster, and harder on sync
+                Log.Info($"[test] host speed {Time.timeScale}");
+                _at = now + 3; _step = 4; break;
             case 4 when now >= _at && _placed < 5:
                 CreatePlant.Instance.SetPlant(1, _placed, PlantType.Peashooter, null, default, true, true, null, null);
                 Log.Info($"[test] host planted at 1,{_placed}");

@@ -16,6 +16,8 @@ public sealed class FakeGameBridge : IGameBridge
     public LevelInfo? CurrentLevel { get; private set; }
     public int Sun { get; set; } = 1000;
     public bool Ended, Won, BackToMenu;
+    public float Speed = 1f;
+    public void SetSpeed(float speed) => Speed = speed;
     /// <summary>When set and false, the game's own spawns are blocked (what the mod's patch does on joiners).</summary>
     public Func<bool>? SpawnGate;
     /// <summary>When set and false, removing plants/zombies is blocked (what the mod's death patch does on joiners).</summary>

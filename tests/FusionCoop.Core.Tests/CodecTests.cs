@@ -41,6 +41,7 @@ public class CodecTests
         new PlantSpawned(19, 503, 1042, 4, 2),
         new BulletSpawned(20, 600, 3, 2, 1, 12000, 34000, 5.5f, 6f, 0f, 20, 77, false),
         new EntityAction(21, 601, 12),
+        new SpeedChange(22, 3f),
     }.Select(m => new object[] { m });
 
     // The largest legal sample per message type.
@@ -76,6 +77,7 @@ public class CodecTests
         new PlantSpawned(uint.MaxValue, ushort.MaxValue, int.MaxValue, 255, 255),
         new BulletSpawned(uint.MaxValue, ushort.MaxValue, int.MaxValue, 255, 255, ushort.MaxValue, ushort.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue, int.MaxValue, ushort.MaxValue, true),
         new EntityAction(uint.MaxValue, ushort.MaxValue, ushort.MaxValue),
+        new SpeedChange(uint.MaxValue, float.MaxValue),
     }.Select(m => new object[] { m });
 
     [Fact]

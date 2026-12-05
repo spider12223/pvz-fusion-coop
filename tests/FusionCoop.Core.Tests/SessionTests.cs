@@ -299,6 +299,18 @@ public class SessionTests
     }
 
     [Fact]
+    public void Host_speed_change_reaches_every_joiner()
+    {
+        var h = InLevel();
+        h.Host.OnSpeedChanged(3f);   // the host pressed the speed button
+        h.Run(0.1);
+        Assert.All(h.JoinGames, g => Assert.Equal(3f, g.Speed));
+        h.Host.OnSpeedChanged(1f);
+        h.Run(0.1);
+        Assert.All(h.JoinGames, g => Assert.Equal(1f, g.Speed));
+    }
+
+    [Fact]
     public void Refused_request_changes_nothing()
     {
         var h = InLevel(delayMs: 100);

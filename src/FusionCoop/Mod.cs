@@ -94,8 +94,15 @@ public sealed class Mod : MelonMod
 
     public override void OnLateUpdate()
     {
-        // everyone keeps the level's speed (pause still sets 0)
-        if (Party.InLevel && Time.timeScale > 0f && Math.Abs(Time.timeScale - Bridge.LevelSpeed) > 0.001f) Time.timeScale = Bridge.LevelSpeed;
+        float ts = Time.timeScale;
+        if (ts <= 0f || Math.Abs(ts - Bridge.LevelSpeed) <= 0.001f) return; // paused, or unchanged
+        if (Host is { InLevel: true } h)
+        {
+            // the host changed speed (its button, a hotkey, the game's own slow-motion): everyone follows
+            Bridge.LevelSpeed = ts;
+            h.OnSpeedChanged(ts);
+        }
+        else if (Party.JoinerInLevel) Time.timeScale = Bridge.LevelSpeed; // joiners play at the host's speed
     }
 
     public override void OnGUI() => DevStats.Draw();

@@ -174,7 +174,7 @@ internal static class LeaveLevelPatch
 }
 
 [HarmonyPatch(typeof(InGameBtn), "SpeedTrigger")]
-internal static class SpeedButtonPatch { static bool Prefix() => !Party.InLevel; } // everyone keeps the level's speed
+internal static class SpeedButtonPatch { static bool Prefix() => !Party.JoinerInLevel; } // the host's speed button sets everyone's speed
 
 [HarmonyPatch(typeof(StartGameBtn), nameof(StartGameBtn.OnMouseUp))]
 internal static class LetsRockPatch

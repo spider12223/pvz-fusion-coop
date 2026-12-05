@@ -50,6 +50,7 @@ public static class Codec
         MessageType.HostPlants => 2 + MaxHostPlants * 4,
         MessageType.PlantSpawned => 4 + 2 + 4 + 1 + 1,
         MessageType.EntityAction => 4 + 2 + 2,
+        MessageType.SpeedChange => 4 + 4,
         MessageType.BulletSpawned => 4 + 2 + 4 + 1 + 1 + 2 + 2 + 4 + 4 + 4 + 4 + 2 + 1,
         _ => throw new ArgumentOutOfRangeException(nameof(t)),
     };
@@ -84,6 +85,7 @@ public static class Codec
                 w.F32(x.VelX); w.F32(x.VelY); w.U16(x.StartX); w.U16(x.StartY); w.Bool(x.IsLand);
                 break;
             case EntityAction x: w.U32(x.Seq); w.U16(x.NetId); w.U16(x.ActionId); break;
+            case SpeedChange x: w.U32(x.Seq); w.F32(x.Speed); break;
             case LevelEnd x: w.U32(x.Seq); w.Bool(x.Won); break;
             case Snapshot x:
                 w.U32(x.Seq); w.U16((ushort)Cap(x.Changed.Length, MaxSnapshotEntities));
@@ -139,6 +141,7 @@ public static class Codec
             MessageType.SunDropped => new SunDropped(r.U32(), r.U16(), r.U16(), r.U16(), r.I32(), r.U8(), r.U8(), r.I32(), r.I32(), r.Bool(),
                 r.F32(), r.F32(), r.U16(), r.U16(), r.Bool()),
             MessageType.EntityAction => new EntityAction(r.U32(), r.U16(), r.U16()),
+            MessageType.SpeedChange => new SpeedChange(r.U32(), r.F32()),
             MessageType.LevelEnd => new LevelEnd(r.U32(), r.Bool()),
             MessageType.Snapshot => new Snapshot(r.U32(), r.Array(r.U16(), MaxSnapshotEntities,
                 (ref Reader q) => new EntityState { NetId = q.U16(), Kind = (EntityKind)q.U8(), X = q.U16(), Y = q.U16(), Hp = q.I64() })),

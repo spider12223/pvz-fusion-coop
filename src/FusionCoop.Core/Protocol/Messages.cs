@@ -58,4 +58,6 @@ public readonly record struct BulletSpawned(uint Seq, ushort NetId, int BulletTy
     float MoveSpeed, float NormalSpeed, float TrackSpeed, int Damage, ushort TargetNetId, bool FromZombie) : IMessage { public MessageType Type => MessageType.BulletSpawned; }
 /// <summary>The host's plant or zombie ran a one-off action (an explosion animation event); joiners run it on their copy.</summary>
 public readonly record struct EntityAction(uint Seq, ushort NetId, ushort ActionId) : IMessage { public MessageType Type => MessageType.EntityAction; }
+/// <summary>The host changed the game speed mid-level (its speed button); everyone plays at the host's speed.</summary>
+public readonly record struct SpeedChange(uint Seq, float Speed) : IMessage { public MessageType Type => MessageType.SpeedChange; }
 public readonly record struct PlantSpawned(uint Seq, ushort NetId, int PlantType, byte Col, byte Row) : IMessage { public MessageType Type => MessageType.PlantSpawned; }

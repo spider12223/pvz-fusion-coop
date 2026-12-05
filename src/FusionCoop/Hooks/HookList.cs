@@ -50,6 +50,7 @@ public static class HookList
         new("Il2Cpp.UIMgr", "EnterLoseMenu", "string"),
         new("Il2Cpp.Board", "Die"),
         new("Il2Cpp.InGameBtn", "SpeedTrigger"),
+        new("Il2Cpp.GameSpeedMgr", "Gears"),
         new("Il2Cpp.StartGameBtn", "OnMouseUp"),
         new("Il2Cpp.PlantDataManager", "IsUnlocked", "PlantType"),
         // called by the bridge

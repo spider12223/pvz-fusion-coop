@@ -125,6 +125,14 @@ public sealed class HostSession
         _net.Broadcast(new EntityAction(_arbiter.NextSeq(), id, (ushort)actionId));
     }
 
+    /// <summary>The host changed the game speed during the level: everyone follows.</summary>
+    public void OnSpeedChanged(float speed)
+    {
+        if (!InLevel || speed <= 0) return;
+        _net.Broadcast(new SpeedChange(_arbiter.NextSeq(), speed));
+        Log?.Invoke($"speed {speed}");
+    }
+
     public void Tick(double now, float dt)
     {
         while (_net.TryReceive(out var e)) Handle(e);

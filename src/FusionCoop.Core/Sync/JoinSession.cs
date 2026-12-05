@@ -158,6 +158,9 @@ public sealed class JoinSession
                     Bind(s.NetId, Spawn(() => _g.SpawnSun(dropped)), null);
                 }
                 break;
+            case SpeedChange sc:
+                if (InLevel && sc.Speed > 0) _g.SetSpeed(sc.Speed);
+                break;
             case EntityAction a:
                 if (!InLevel || !_ids.TryHandle(a.NetId, out var ah)) break;
                 _actionCmd = true;
