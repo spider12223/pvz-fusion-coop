@@ -1,17 +1,23 @@
-PvZ Fusion 4.1 co-op (FusionCoop)
+PvZ Fusion 4.2 co-op (FusionCoop)
 =================================
 
 Up to 6 players: one host and up to five friends, over Radmin VPN.
-EVERYONE uses this same zip. A different build of the mod is refused when joining ("Version mismatch").
+Includes PvZ Fusion+ (extra plants and fusions). Everyone needs the same version: run the installer
+before playing together and it updates you if anything changed.
 
 
 SETUP (each player, once)
-1. Extract the whole zip to a short folder with plain English letters, for example C:\Games\PvZCoop.
-   Not inside Program Files, OneDrive, or a synced Desktop/Documents folder.
-2. Install Radmin VPN (radmin-vpn.com) and join the same Radmin network as your friends.
-3. Start the game with "Play.bat". The first start can take a minute.
-   Click OK on the translation disclaimer.
-4. The host: if Windows Firewall asks about PlantsVsZombiesRH, tick both boxes (private and public) and allow it.
+1. Run PvZ-Fusion-Coop-Installer.exe. Windows may warn about an unknown app:
+   click "More info", then "Run anyway".
+2. Keep the folder it suggests (C:\Games\PvZ Fusion Coop) or pick another one outside Program Files.
+   Press Install. It downloads about 750 MB from GitHub and checks every file.
+3. Install Radmin VPN (radmin-vpn.com) and join the same Radmin network as your friends.
+4. Start the game with the "PvZ Fusion Co-op" desktop shortcut (or Play in the installer).
+   The very first start takes a few minutes while MelonLoader prepares the game: leave it open.
+5. The host: if Windows Firewall asks about PlantsVsZombiesRH, tick both boxes (private and public) and allow it.
+
+UPDATING
+Run the installer again and press Update. Only what changed is downloaded. Your saves stay.
 
 
 HOST
@@ -49,10 +55,11 @@ GOOD TO KNOW
 - Port 7777 (TCP). Only the host needs it open.
 - Friends play with the host's unlocked plants, and friends' saves are not changed while in a party.
 - Your save is backed up every time you host or join:
-  Game Files\UserData\FusionCoop\save-backups (the last 10 are kept).
+  <install folder>\UserData\FusionCoop\save-backups (the last 10 are kept).
 
 
 IF SOMETHING GOES WRONG
 - "Could not reach the host": check that Radmin shows the host online, the IP is right,
   and the host allowed the game through Windows Firewall.
-- Anything else: send the newest file from Game Files\UserData\FusionCoop\logs, from every player.
+- "Version mismatch": someone isn't up to date. Everyone runs the installer and presses Update.
+- Anything else: send the newest file from <install folder>\UserData\FusionCoop\logs, from every player.

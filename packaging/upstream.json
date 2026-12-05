@@ -1,0 +1,28 @@
+{
+  "components": [
+    {
+      "id": "game", "name": "PvZ Fusion 4.2 (English, community translation)", "version": "4.2-en-hotfix5",
+      "type": "zip", "dest": "", "take": "", "size": 518393934,
+      "url": "https://github.com/Tproplay/Pvz-Fusion-Translation-Lite/releases/download/v4.2/PvZ-Fusion-4.2-English-PC.zip",
+      "sha256": "3c6374b715a7c75f2c8c430732207226fd10ad5727716dcd065e3a98251827a6"
+    },
+    {
+      "id": "melonloader", "name": "MelonLoader", "version": "0.7.3",
+      "type": "zip", "dest": "", "take": "", "size": 20155622,
+      "url": "https://github.com/LavaGang/MelonLoader/releases/download/v0.7.3/MelonLoader.x64.zip",
+      "sha256": "5b2b2f3d1cd42b59ec886c5bdc2663edae87a0097a4f4a8f58c0965a99dda416"
+    },
+    {
+      "id": "customizelib", "name": "CustomizeLib for MelonLoader", "version": "4.2.0-ml.1",
+      "type": "zip", "dest": "Mods", "take": "", "size": 90590,
+      "url": "https://github.com/Hubtech280/CustomizeLib.Melonloader/releases/download/v4.2.0-ml.1/CustomizeLib.MelonLoader-4.2.0-ml.1.zip",
+      "sha256": "416417202d3e553cbb2bf22ffeedd8efecba1ff55e84f53d712c7ef96c4bbbfd"
+    },
+    {
+      "id": "fusionplus", "name": "PvZ Fusion+", "version": "1.5.1",
+      "type": "zip", "dest": "", "take": "Mods/", "size": 207123072,
+      "url": "https://github.com/Hubtech280/PlantsPlus/releases/download/v1.5.1/PvZFusionPlus-1.5.1.zip",
+      "sha256": "c0a9a6da6fafd73f758dcb8af7351d5fdb1eb9598b8a03b34b852de229cf3c22"
+    }
+  ]
+}
