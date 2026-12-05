@@ -29,7 +29,9 @@ internal static class FriendCursors
         new(0.95f, 0.30f, 0.30f), new(0.30f, 0.55f, 0.95f), new(0.35f, 0.80f, 0.35f),
         new(0.95f, 0.75f, 0.15f), new(0.70f, 0.40f, 0.90f), new(0.20f, 0.80f, 0.80f),
     };
-    const float GhostAlpha = 0.5f, DotSize = 24, ToolHeight = 2f; // the bank icons have wide transparent margins
+    const float GhostAlpha = 0.5f, DotSize = 24;
+    /// <summary>Held plants show at this share of their planted size; tools at this height (their bank icons have wide margins).</summary>
+    const float PlantScale = 0.6f, ToolHeight = 1.2f;
 
     static readonly Dictionary<byte, Shown> _shown = new();
     static readonly Dictionary<int, GUIStyle> _dots = new();
@@ -128,7 +130,10 @@ internal static class FriendCursors
         {
             bool plant = held == CursorHeld.Plant || (held == CursorHeld.Glove && heldType >= 0);
             if (plant && GameAPP.resourcesManager?.plantPreviews is { } previews && previews.ContainsKey((PlantType)heldType))
+            {
                 s.Ghost = Ghostly(UnityEngine.Object.Instantiate(previews[(PlantType)heldType]));
+                s.Ghost.transform.localScale *= PlantScale;
+            }
             else if (held == CursorHeld.Shovel) s.Ghost = ToolGhost(IconOf<Shovel>(held));
             else if (held == CursorHeld.Glove) s.Ghost = ToolGhost(IconOf<Glove>(held));
             else if (held == CursorHeld.Hammer) s.Ghost = ToolGhost(IconOf<Hammer>(held));
