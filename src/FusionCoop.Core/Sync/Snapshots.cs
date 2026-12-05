@@ -23,6 +23,9 @@ public sealed class SnapshotWriter
     double _last = double.NegativeInfinity, _interval = Interval;
     int _gen;
 
+    /// <summary>Bullets fly the same way everywhere once fired, so they are only sent for the dev sync stats.</summary>
+    public bool IncludeBullets { get; set; }
+
     public Snapshot? Next(double now, IGameBridge g, NetIds ids)
     {
         if (now - _last < _interval - 1e-9) return null;
@@ -33,6 +36,7 @@ public sealed class SnapshotWriter
         int totalChanged = 0;
         foreach (var (handle, kind, x, y, hp) in _read)
         {
+            if (kind == EntityKind.Bullet && !IncludeBullets) continue;
             if (!ids.TryNetId(handle, out var id)) continue;
             ushort qx = Quant.Pack(x), qy = Quant.Pack(y);
             bool known = _sent.TryGetValue(id, out var s);

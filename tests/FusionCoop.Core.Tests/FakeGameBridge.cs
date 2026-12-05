@@ -30,7 +30,26 @@ public sealed class FakeGameBridge : IGameBridge
     readonly Dictionary<int, Ent> _ents = new();
     int _nextHandle = 1;
 
-    public sealed class Ent { public EntityKind Kind; public float X, Y; public long Hp; public int Type; public int Col = -1, Row = -1; public int Value; }
+    public sealed class Ent { public EntityKind Kind; public float X, Y; public long Hp; public int Type; public int Col = -1, Row = -1; public int Value; public BulletInfo Bullet; }
+
+    /// <summary>A bullet the fake's own "plants" fire (on a joiner this is blocked like any self-made spawn).</summary>
+    public int FireBullet(in BulletInfo b)
+    {
+        if (SpawnGate != null && !SpawnGate()) return -1;
+        int h = _nextHandle++;
+        _ents[h] = new Ent { Kind = EntityKind.Bullet, X = b.X, Y = b.Y, Row = b.Row, Type = b.Type, Hp = b.Damage, Bullet = b };
+        return h;
+    }
+
+    public int SpawnBullet(in BulletInfo b) => FireBullet(b);
+
+    public bool TryDescribeBullet(int handle, out BulletInfo info)
+    {
+        info = default;
+        if (!_ents.TryGetValue(handle, out var e) || e.Kind != EntityKind.Bullet) return false;
+        info = e.Bullet with { X = e.X, Y = e.Y };
+        return true;
+    }
 
     public FakeGameBridge()
     {

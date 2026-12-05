@@ -40,6 +40,9 @@ public sealed class HostSession
     }
 
     public Lobby Lobby { get; }
+
+    /// <summary>Dev builds: also send bullet positions in snapshots so joiners can measure bullet drift.</summary>
+    public bool IncludeBulletsInSnapshots { get => _snaps.IncludeBullets; set => _snaps.IncludeBullets = value; }
     public bool InLevel { get; private set; }
     /// <summary>Things worth showing the player.</summary>
     public event Action<string>? Notice;
@@ -237,6 +240,12 @@ public sealed class HostSession
                 break;
             case EntityKind.Sun:
                 _net.Broadcast(new SunDropped(_arbiter.NextSeq(), id, Quant.Pack(x), Quant.Pack(y), d.type));
+                break;
+            case EntityKind.Bullet:
+                if (!_g.TryDescribeBullet(handle, out var b)) break;
+                ushort target = b.TargetHandle >= 0 && _ids.TryNetId(b.TargetHandle, out var t) ? t : (ushort)0;
+                _net.Broadcast(new BulletSpawned(_arbiter.NextSeq(), id, b.Type, (byte)b.Row, (byte)b.MoveWay, Quant.Pack(b.X), Quant.Pack(b.Y),
+                    b.MoveSpeed, b.NormalSpeed, b.TrackSpeed, b.Damage, target, b.FromZombie));
                 break;
             default:
                 _net.Broadcast(new PlantSpawned(_arbiter.NextSeq(), id, d.type, (byte)d.col, (byte)d.row));

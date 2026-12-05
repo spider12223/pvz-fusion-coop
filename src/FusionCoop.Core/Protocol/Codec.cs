@@ -49,6 +49,7 @@ public static class Codec
         MessageType.Leave => 1,
         MessageType.HostPlants => 2 + MaxHostPlants * 4,
         MessageType.PlantSpawned => 4 + 2 + 4 + 1 + 1,
+        MessageType.BulletSpawned => 4 + 2 + 4 + 1 + 1 + 2 + 2 + 4 + 4 + 4 + 4 + 2 + 1,
         _ => throw new ArgumentOutOfRangeException(nameof(t)),
     };
 
@@ -98,6 +99,10 @@ public static class Codec
                 foreach (var id in x.PlantIds) w.I32(id);
                 break;
             case PlantSpawned x: w.U32(x.Seq); w.U16(x.NetId); w.I32(x.PlantType); w.U8(x.Col); w.U8(x.Row); break;
+            case BulletSpawned x:
+                w.U32(x.Seq); w.U16(x.NetId); w.I32(x.BulletType); w.U8(x.Row); w.U8(x.MoveWay); w.U16(x.X); w.U16(x.Y);
+                w.F32(x.MoveSpeed); w.F32(x.NormalSpeed); w.F32(x.TrackSpeed); w.I32(x.Damage); w.U16(x.TargetNetId); w.Bool(x.FromZombie);
+                break;
             default: throw new ArgumentException($"Unknown message {m.GetType().Name}", nameof(m));
         }
         return w.Pos;
@@ -138,6 +143,7 @@ public static class Codec
             MessageType.Leave => new Leave(r.U8()),
             MessageType.HostPlants => new HostPlants(r.Array(r.U16(), MaxHostPlants, (ref Reader q) => q.I32())),
             MessageType.PlantSpawned => new PlantSpawned(r.U32(), r.U16(), r.I32(), r.U8(), r.U8()),
+            MessageType.BulletSpawned => new BulletSpawned(r.U32(), r.U16(), r.I32(), r.U8(), r.U8(), r.U16(), r.U16(), r.F32(), r.F32(), r.F32(), r.I32(), r.U16(), r.Bool()),
             _ => throw new FormatException($"Unknown message type {(byte)type}"),
         };
         if (r.Pos != src.Length) throw new FormatException($"{type}: {src.Length - r.Pos} trailing bytes");

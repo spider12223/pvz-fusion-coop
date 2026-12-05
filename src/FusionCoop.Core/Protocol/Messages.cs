@@ -2,7 +2,7 @@ namespace FusionCoop.Core.Protocol;
 
 public interface IMessage { MessageType Type { get; } }
 
-public enum EntityKind : byte { Plant = 1, Zombie = 2, Sun = 3 }
+public enum EntityKind : byte { Plant = 1, Zombie = 2, Sun = 3, Bullet = 4 }
 
 /// <summary>One entity in a snapshot. X and Y are packed with <see cref="Quant"/>.</summary>
 public struct EntityState
@@ -50,4 +50,7 @@ public readonly record struct Cursor(byte PlayerId, ushort X, ushort Y) : IMessa
 public readonly record struct Leave(byte PlayerId) : IMessage { public MessageType Type => MessageType.Leave; }
 public readonly record struct HostPlants(int[] PlantIds) : IMessage { public MessageType Type => MessageType.HostPlants; }
 /// <summary>A plant appeared in the host's game (any cause: a player, a fusion, a Sun-shroom growing up). Joiners create exactly this.</summary>
+/// <summary>A bullet fired in the host's game, with what joiners need to fly it the same way. TargetNetId 0 = none.</summary>
+public readonly record struct BulletSpawned(uint Seq, ushort NetId, int BulletType, byte Row, byte MoveWay, ushort X, ushort Y,
+    float MoveSpeed, float NormalSpeed, float TrackSpeed, int Damage, ushort TargetNetId, bool FromZombie) : IMessage { public MessageType Type => MessageType.BulletSpawned; }
 public readonly record struct PlantSpawned(uint Seq, ushort NetId, int PlantType, byte Col, byte Row) : IMessage { public MessageType Type => MessageType.PlantSpawned; }

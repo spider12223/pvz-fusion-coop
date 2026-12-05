@@ -198,6 +198,53 @@ public class SessionTests
     }
 
     [Fact]
+    public void Host_bullets_reach_every_joiner_with_their_flight_data()
+    {
+        var h = InLevel();
+        int z = h.HostGame.SpawnZombie(3, 2, 8);
+        h.Run(0.2);
+        h.HostGame.FireBullet(new BulletInfo(Type: 5, Row: 2, MoveWay: 3, X: 1.5f, Y: 2f, MoveSpeed: 6f, NormalSpeed: 6f, TrackSpeed: 4f, Damage: 40, TargetHandle: z, FromZombie: false));
+        h.Run(0.2);
+        foreach (var g in h.JoinGames)
+        {
+            var b = g.Entities.Values.Single(e => e.Kind == EntityKind.Bullet).Bullet;
+            Assert.Equal((5, 2, 3, 6f, 4f, 40), (b.Type, b.Row, b.MoveWay, b.MoveSpeed, b.TrackSpeed, b.Damage));
+            Assert.Equal(1.5f, b.X, 2);
+            int target = g.Entities.Single(e => e.Value.Kind == EntityKind.Zombie).Key;
+            Assert.Equal(target, b.TargetHandle); // the homing target is the joiner's copy of the host's zombie
+        }
+    }
+
+    [Fact]
+    public void Joiners_cannot_fire_bullets_themselves()
+    {
+        var h = InLevel();
+        Assert.Equal(-1, h.JoinGames[0].FireBullet(new BulletInfo(1, 0, 0, 1, 1, 5, 5, 0, 20, -1, false)));
+    }
+
+    [Fact]
+    public void Sync_stats_measure_how_far_each_kind_is_from_the_host()
+    {
+        var h = InLevel();
+        h.Host.IncludeBulletsInSnapshots = true;
+        int z = h.HostGame.SpawnZombie(3, 1, 8);
+        int bullet = h.HostGame.FireBullet(new BulletInfo(1, 1, 0, 2f, 1f, 5, 5, 0, 20, -1, false));
+        h.Run(0.3);
+        var jg = h.JoinGames[0];
+        int jz = jg.Entities.Single(e => e.Value.Kind == EntityKind.Zombie).Key;
+        jg.ApplyCorrection(jz, 7.6f, 1f, 270);              // the joiner's zombie is 0.4 behind
+        h.HostGame.ApplyCorrection(z, 8f, 1f, 200);          // host's zombie took damage
+        h.HostGame.ApplyCorrection(bullet, 2.5f, 1f, 20);    // host's bullet flew on
+        h.Joiners[0].ResetStats();
+        h.Run(0.15);
+        var s = h.Joiners[0].Stats[EntityKind.Zombie];
+        Assert.True(s.Samples >= 1);
+        Assert.Equal(0.4f, s.MaxError, 2);
+        Assert.True(s.HpMismatches >= 1);
+        Assert.True(h.Joiners[0].Stats[EntityKind.Bullet].Samples >= 1);
+    }
+
+    [Fact]
     public void Refused_request_changes_nothing()
     {
         var h = InLevel(delayMs: 100);

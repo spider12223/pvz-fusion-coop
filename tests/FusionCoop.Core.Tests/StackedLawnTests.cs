@@ -28,6 +28,8 @@ public class StackedLawnTests
         public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into) => into.Clear();
         public void ApplyCorrection(int handle, float x, float y, long hp) { }
         public int SpawnPlant(int plantType, int col, int row) => -1;
+        public int SpawnBullet(in BulletInfo b) => -1;
+        public bool TryDescribeBullet(int handle, out BulletInfo info) { info = default; return false; }
         public (int type, int col, int row) Describe(int handle) => (-1, -1, -1);
         public void EndLevel(bool won) { }
         public void ReturnToMenu() { }

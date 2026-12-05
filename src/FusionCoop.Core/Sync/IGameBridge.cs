@@ -4,6 +4,10 @@ namespace FusionCoop.Core.Sync;
 
 public readonly record struct LevelInfo(int LevelType, int LevelNumber, int Seed, float Speed, byte[] WaveBlob);
 
+/// <summary>Everything needed to fly a bullet the same way in every game. TargetHandle -1 = no homing target.</summary>
+public readonly record struct BulletInfo(int Type, int Row, int MoveWay, float X, float Y, float MoveSpeed, float NormalSpeed,
+    float TrackSpeed, int Damage, int TargetHandle, bool FromZombie);
+
 /// <summary>
 /// Everything the co-op logic needs from the game. Implemented over 4.2's classes by the mod,
 /// and by a fake in tests. Called only on the game thread. Handles are local ints chosen by the bridge:
@@ -33,6 +37,9 @@ public interface IGameBridge
     int SpawnSun(float x, float y, int value);
     /// <summary>Joiner: create exactly this plant type (no fusion, no sun) because the host's game made it. -1 if it can't.</summary>
     int SpawnPlant(int plantType, int col, int row);
+    /// <summary>Joiner: fire exactly this bullet because the host's game fired it. -1 if it can't.</summary>
+    int SpawnBullet(in BulletInfo bullet);
+    bool TryDescribeBullet(int handle, out BulletInfo bullet);
     void Kill(EntityKind kind, int handle);
     void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into);
     void ApplyCorrection(int handle, float x, float y, long hp);

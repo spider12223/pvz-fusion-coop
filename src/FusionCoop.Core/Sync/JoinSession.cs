@@ -37,6 +37,16 @@ public sealed class JoinSession
     public LobbyPlayer[] Players { get; private set; } = Array.Empty<LobbyPlayer>();
     public int[] HostPlants { get; private set; } = Array.Empty<int>();
     public bool InLevel { get; private set; }
+
+    /// <summary>How far this game is from the host, per kind, measured on every snapshot since the last <see cref="ResetStats"/>.</summary>
+    public IReadOnlyDictionary<EntityKind, KindStats> Stats => _stats;
+    readonly Dictionary<EntityKind, KindStats> _stats = Enum.GetValues<EntityKind>().ToDictionary(k => k, _ => new KindStats());
+    readonly Dictionary<int, (float x, float y, long hp)> _local = new();
+
+    public void ResetStats()
+    {
+        foreach (var s in _stats.Values) s.Reset();
+    }
     public bool Connected { get; private set; } = true;
     /// <summary>True from a fingerprint mismatch until the host's resync arrives.</summary>
     public bool OutOfSync { get; private set; }
@@ -131,6 +141,13 @@ public sealed class JoinSession
             case ZombieSpawned z:
                 if (InLevel) Bind(z.NetId, Spawn(() => _g.SpawnZombie(z.ZombieType, z.Row, Quant.Unpack(z.X))), $"zombie {z.ZombieType}");
                 break;
+            case BulletSpawned b:
+                if (!InLevel) break;
+                int target = b.TargetNetId != 0 && _ids.TryHandle(b.TargetNetId, out var th) ? th : -1;
+                var info = new BulletInfo(b.BulletType, b.Row, b.MoveWay, Quant.Unpack(b.X), Quant.Unpack(b.Y), b.MoveSpeed, b.NormalSpeed,
+                    b.TrackSpeed, b.Damage, target, b.FromZombie);
+                Bind(b.NetId, Spawn(() => _g.SpawnBullet(info)), null); // bullets are short-lived: a miss is not worth a resync
+                break;
             case SunDropped s:
                 if (InLevel) Bind(s.NetId, Spawn(() => _g.SpawnSun(Quant.Unpack(s.X), Quant.Unpack(s.Y), s.Value)), null);
                 break;
@@ -139,8 +156,9 @@ public sealed class JoinSession
                 _ids.Forget(d.NetId);
                 break;
             case Snapshot s:
+                Measure(s);
                 foreach (var e in s.Changed)
-                    if (_ids.TryHandle(e.NetId, out var h)) _smooth.Target(h, Quant.Unpack(e.X), Quant.Unpack(e.Y), e.Hp);
+                    if (e.Kind != EntityKind.Bullet && _ids.TryHandle(e.NetId, out var h)) _smooth.Target(h, Quant.Unpack(e.X), Quant.Unpack(e.Y), e.Hp);
                 break;
             case Fingerprint f: CheckFingerprint(f); break;
             case Resync r: ApplyResync(r); break;
@@ -160,6 +178,21 @@ public sealed class JoinSession
         OutOfSync = false;
         InLevel = true;
         _g.EnterLevel(new LevelInfo(l.LevelType, l.LevelNumber, l.Seed, l.Speed, l.WaveBlob));
+    }
+
+    /// <summary>Compares the host's snapshot with this game's copies before any correction is applied.</summary>
+    void Measure(in Snapshot s)
+    {
+        if (!InLevel || s.Changed.Length == 0) return;
+        _g.ReadEntities(_read);
+        _local.Clear();
+        foreach (var (h, _, x, y, hp) in _read) _local[h] = (x, y, hp);
+        foreach (var e in s.Changed)
+        {
+            if (!_ids.TryHandle(e.NetId, out var h) || !_local.TryGetValue(h, out var mine)) continue;
+            float dx = Quant.Unpack(e.X) - mine.x, dy = Quant.Unpack(e.Y) - mine.y;
+            _stats[e.Kind].Add(MathF.Sqrt(dx * dx + dy * dy), e.Hp != mine.hp);
+        }
     }
 
     void CheckFingerprint(in Fingerprint f)
