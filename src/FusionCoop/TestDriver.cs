@@ -53,7 +53,8 @@ internal static class TestDriver
                 Log.Info($"[test] host speed {Time.timeScale}");
                 _at = now + 3; _step = 4; break;
             case 4 when now >= _at && _placed < 5:
-                CreatePlant.Instance.SetPlant(1, _placed, PlantType.Peashooter, null, default, true, true, null, null);
+                // lane 2 gets a Snow Pea so slowing effects are exercised; the rest plain Peashooters
+                CreatePlant.Instance.SetPlant(1, _placed, _placed == 2 ? PlantType.SnowPeaShooter : PlantType.Peashooter, null, default, true, true, null, null);
                 Log.Info($"[test] host planted at 1,{_placed}");
                 _placed++; _at = now + 3; _nextBomb = now + 20; _nextMower = now + 30; break;
             case 4 when _placed >= 5 && now >= _nextMower && _mowerTests < 2 && Board.Instance != null:

@@ -21,7 +21,7 @@ public sealed class JoinSession
     readonly List<(int handle, EntityKind kind, float x, float y, long hp)> _read = new();
     // Each is true only while doing that one thing for the host, so side effects of it (a dying zombie's sun drop)
     // are still blocked; the host announces those itself.
-    bool _spawnCmd, _deathCmd, _endCmd, _actionCmd, _rejected, _welcomed;
+    bool _spawnCmd, _deathCmd, _endCmd, _actionCmd, _effectCmd, _rejected, _welcomed;
     uint _nextTag;
     double _now, _lastResyncReq = double.NegativeInfinity;
 
@@ -69,6 +69,8 @@ public sealed class JoinSession
     public bool AllowLocalLevelEnd => !InLevel || _endCmd;
     /// <summary>One-off actions (explosions) run only when the host's copy ran them.</summary>
     public bool AllowLocalAction => !InLevel || _actionCmd;
+    /// <summary>Status effects (freeze, slow, butter...) change only when the host's copy's did.</summary>
+    public bool AllowLocalEffect => !InLevel || _effectCmd;
     public bool AllowSave => false;
 
     public event Action<string>? Notice;
@@ -174,6 +176,17 @@ public sealed class JoinSession
                 if (!InLevel) break;
                 foreach (var a in au.Entries)
                     if (_ids.TryHandle(a.NetId, out var armorHandle)) _g.ApplyArmor(armorHandle, a.First, a.Second);
+                break;
+            case PlantStateUpdate ps:
+                if (!InLevel) break;
+                foreach (var e in ps.Entries)
+                    if (_ids.TryHandle(e.NetId, out var psHandle)) _g.ApplyPlantState(psHandle, e.Level, e.Shield);
+                break;
+            case EffectChanged ec:
+                if (!InLevel || !_ids.TryHandle(ec.NetId, out var fxHandle)) break;
+                _effectCmd = true;
+                try { _g.ApplyEffect(fxHandle, ec.EffectType, ec.Added, ec.Duration, ec.Value); }
+                finally { _effectCmd = false; }
                 break;
             case MowerStarted ms:
                 if (InLevel && !_g.StartMower(ms.Row)) Log?.Invoke($"no mower to start in lane {ms.Row}");

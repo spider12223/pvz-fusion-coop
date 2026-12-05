@@ -51,6 +51,7 @@ public sealed class HostSession
     public bool SendAnimations { get; set; } = true;
     double _lastAnim, _lastArmor;
     readonly Dictionary<ushort, (int first, int second)> _armorSent = new();
+    readonly Dictionary<ushort, (int level, int shield)> _plantStateSent = new();
     public bool InLevel { get; private set; }
     /// <summary>Things worth showing the player.</summary>
     public event Action<string>? Notice;
@@ -64,6 +65,7 @@ public sealed class HostSession
         _ids.Clear();
         _alive.Clear();
         _armorSent.Clear();
+        _plantStateSent.Clear();
         _snaps.Reset();
         _lastSun = int.MinValue;
         Lobby.ClearReady();
@@ -134,6 +136,13 @@ public sealed class HostSession
         _net.Broadcast(new EntityAction(_arbiter.NextSeq(), id, (ushort)actionId));
     }
 
+    /// <summary>The host's plant or zombie got (or lost) a status effect: everyone's copy does too.</summary>
+    public void OnEffect(int handle, int effectType, bool added, float duration, float value)
+    {
+        if (!InLevel || effectType is < 0 or > 255 || !_ids.TryNetId(handle, out var id) || !_alive.ContainsKey(id)) return;
+        _net.Broadcast(new EffectChanged(_arbiter.NextSeq(), id, (byte)effectType, added, duration, value));
+    }
+
     /// <summary>The host's lawn mower in this lane started: everyone's does.</summary>
     public void OnMowerStarted(int row)
     {
@@ -162,7 +171,7 @@ public sealed class HostSession
             _net.Broadcast(new SunTotal(_arbiter.LastSeq, _lastSun));
         }
         if (SendAnimations && now - _lastAnim >= 0.25) { _lastAnim = now; SendAnimSnapshot(); }
-        if (now - _lastArmor >= 0.05) { _lastArmor = now; SendArmorChanges(); }
+        if (now - _lastArmor >= 0.05) { _lastArmor = now; SendArmorChanges(); SendPlantStateChanges(); }
         if (_snaps.Next(now, _g, _ids) is { } snap)
             _net.Broadcast(snap with { Seq = _arbiter.LastSeq });
         if (now - _lastFingerprint >= FingerprintEvery)
@@ -263,6 +272,7 @@ public sealed class HostSession
             int how = _ids.TryHandle(id, out var gh) ? _g.HowDied(gh) : 0;
             _alive.Remove(id);
             _armorSent.Remove(id);
+            _plantStateSent.Remove(id);
             _ids.Forget(id);
             _net.Broadcast(new Died(_arbiter.NextSeq(), (byte)kind, id, how));
         }
@@ -313,6 +323,21 @@ public sealed class HostSession
             if (changed.Count >= Codec.MaxArmorEntries) break;
         }
         if (changed != null) _net.Broadcast(new ArmorUpdate(_arbiter.LastSeq, changed.ToArray()));
+    }
+
+    /// <summary>Plant star levels and shields that changed since they were last sent (new plants included).</summary>
+    void SendPlantStateChanges()
+    {
+        List<PlantStateEntry>? changed = null;
+        foreach (var (handle, kind, _, _, _) in _read)
+        {
+            if (kind != EntityKind.Plant || !_ids.TryNetId(handle, out var id) || !_g.TryReadPlantState(handle, out int level, out int shield)) continue;
+            if (_plantStateSent.TryGetValue(id, out var sent) && sent == (level, shield)) continue;
+            _plantStateSent[id] = (level, shield);
+            (changed ??= new()).Add(new PlantStateEntry(id, level, shield));
+            if (changed.Count >= Codec.MaxPlantStateEntries) break;
+        }
+        if (changed != null) _net.Broadcast(new PlantStateUpdate(_arbiter.LastSeq, changed.ToArray()));
     }
 
     void SendAnimSnapshot()

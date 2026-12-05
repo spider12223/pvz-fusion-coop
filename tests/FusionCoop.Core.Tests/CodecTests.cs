@@ -45,6 +45,8 @@ public class CodecTests
         new AnimSnapshot(23, new[] { new AnimEntry(5, -123456, 16384, 100), new AnimEntry(6, 99, 0, 300) }),
         new ArmorUpdate(24, new[] { new ArmorEntry(5, 1100, 0), new ArmorEntry(6, 0, 370) }),
         new MowerStarted(25, 3),
+        new EffectChanged(26, 601, 2, true, 4.5f, 1f),
+        new PlantStateUpdate(27, new[] { new PlantStateEntry(7, 2, 0), new PlantStateEntry(8, 0, 400) }),
     }.Select(m => new object[] { m });
 
     // The largest legal sample per message type.
@@ -84,6 +86,8 @@ public class CodecTests
         new AnimSnapshot(uint.MaxValue, Enumerable.Range(0, Codec.MaxAnimEntries).Select(i => new AnimEntry((ushort)i, int.MinValue, ushort.MaxValue, ushort.MaxValue)).ToArray()),
         new ArmorUpdate(uint.MaxValue, Enumerable.Range(0, Codec.MaxArmorEntries).Select(i => new ArmorEntry((ushort)i, int.MinValue, int.MaxValue)).ToArray()),
         new MowerStarted(uint.MaxValue, 255),
+        new EffectChanged(uint.MaxValue, ushort.MaxValue, 255, true, float.MaxValue, float.MaxValue),
+        new PlantStateUpdate(uint.MaxValue, Enumerable.Range(0, Codec.MaxPlantStateEntries).Select(i => new PlantStateEntry((ushort)i, int.MaxValue, int.MinValue)).ToArray()),
     }.Select(m => new object[] { m });
 
     [Fact]

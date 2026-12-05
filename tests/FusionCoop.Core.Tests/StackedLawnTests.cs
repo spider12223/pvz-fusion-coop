@@ -34,6 +34,9 @@ public class StackedLawnTests
         public bool TryReadArmor(int handle, out int first, out int second) { first = second = 0; return false; }
         public void ApplyArmor(int handle, int first, int second) { }
         public bool StartMower(int row) => false;
+        public void ApplyEffect(int handle, int effectType, bool added, float duration, float value) { }
+        public bool TryReadPlantState(int handle, out int level, out int shield) { level = shield = 0; return false; }
+        public void ApplyPlantState(int handle, int level, int shield) { }
         public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into) => into.Clear();
         public void ApplyCorrection(int handle, float x, float y, long hp) { }
         public int SpawnPlant(int plantType, int col, int row) => -1;

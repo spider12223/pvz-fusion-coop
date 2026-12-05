@@ -69,6 +69,12 @@ public interface IGameBridge
     void ApplyArmor(int handle, int first, int second);
     /// <summary>Joiner: start this lane's lawn mower because the host's did. False if there is none (or it already went).</summary>
     bool StartMower(int row);
+    /// <summary>Joiner: add (or remove) the status effect the host's copy got, through the game's own effect code.</summary>
+    void ApplyEffect(int handle, int effectType, bool added, float duration, float value);
+    /// <summary>A plant's star level and shield health. False if not a plant.</summary>
+    bool TryReadPlantState(int handle, out int level, out int shield);
+    /// <summary>Joiner: bring the plant to the host's star level (the game's own upgrade, free) and shield.</summary>
+    void ApplyPlantState(int handle, int level, int shield);
     void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into);
     void ApplyCorrection(int handle, float x, float y, long hp);
     IEnumerable<(int col, int row, int plantType)> PlantGrid();

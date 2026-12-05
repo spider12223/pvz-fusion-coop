@@ -15,6 +15,7 @@ public static class Codec
     public const int MaxHostPlants = 2000;
     public const int MaxAnimEntries = 1000;
     public const int MaxArmorEntries = 1000;
+    public const int MaxPlantStateEntries = 1000;
 
     // String caps in UTF-16 chars; each char is at most 3 UTF-8 bytes.
     const int HashChars = 16, VersionChars = 16, NameChars = 16, PasswordChars = 32, ReasonChars = 255;
@@ -56,6 +57,8 @@ public static class Codec
         MessageType.AnimSnapshot => 4 + 2 + MaxAnimEntries * (2 + 4 + 2 + 2),
         MessageType.ArmorUpdate => 4 + 2 + MaxArmorEntries * (2 + 4 + 4),
         MessageType.MowerStarted => 4 + 1,
+        MessageType.EffectChanged => 4 + 2 + 1 + 1 + 4 + 4,
+        MessageType.PlantStateUpdate => 4 + 2 + MaxPlantStateEntries * (2 + 4 + 4),
         MessageType.BulletSpawned => 4 + 2 + 4 + 1 + 1 + 2 + 2 + 4 + 4 + 4 + 4 + 2 + 1,
         _ => throw new ArgumentOutOfRangeException(nameof(t)),
     };
@@ -96,6 +99,11 @@ public static class Codec
                 foreach (var a in x.Entries) { w.U16(a.NetId); w.I32(a.StateHash); w.U16(a.Phase); w.U16(a.SpeedX100); }
                 break;
             case MowerStarted x: w.U32(x.Seq); w.U8(x.Row); break;
+            case PlantStateUpdate x:
+                w.U32(x.Seq); w.U16((ushort)Cap(x.Entries.Length, MaxPlantStateEntries));
+                foreach (var e in x.Entries) { w.U16(e.NetId); w.I32(e.Level); w.I32(e.Shield); }
+                break;
+            case EffectChanged x: w.U32(x.Seq); w.U16(x.NetId); w.U8(x.EffectType); w.Bool(x.Added); w.F32(x.Duration); w.F32(x.Value); break;
             case ArmorUpdate x:
                 w.U32(x.Seq); w.U16((ushort)Cap(x.Entries.Length, MaxArmorEntries));
                 foreach (var a in x.Entries) { w.U16(a.NetId); w.I32(a.First); w.I32(a.Second); }
@@ -158,6 +166,8 @@ public static class Codec
             MessageType.SpeedChange => new SpeedChange(r.U32(), r.F32()),
             MessageType.AnimSnapshot => new AnimSnapshot(r.U32(), r.Array(r.U16(), MaxAnimEntries, (ref Reader q) => new AnimEntry(q.U16(), q.I32(), q.U16(), q.U16()))),
             MessageType.MowerStarted => new MowerStarted(r.U32(), r.U8()),
+            MessageType.PlantStateUpdate => new PlantStateUpdate(r.U32(), r.Array(r.U16(), MaxPlantStateEntries, (ref Reader q) => new PlantStateEntry(q.U16(), q.I32(), q.I32()))),
+            MessageType.EffectChanged => new EffectChanged(r.U32(), r.U16(), r.U8(), r.Bool(), r.F32(), r.F32()),
             MessageType.ArmorUpdate => new ArmorUpdate(r.U32(), r.Array(r.U16(), MaxArmorEntries, (ref Reader q) => new ArmorEntry(q.U16(), q.I32(), q.I32()))),
             MessageType.LevelEnd => new LevelEnd(r.U32(), r.Bool()),
             MessageType.Snapshot => new Snapshot(r.U32(), r.Array(r.U16(), MaxSnapshotEntities,

@@ -15,6 +15,7 @@ namespace FusionCoop.Hooks;
 /// <summary>Helpers the patches share.</summary>
 internal static class Party
 {
+    public static bool BlockEffect => JoinerInLevel && !Mod.Join!.AllowLocalEffect;
     public static bool JoinerInLevel => Mod.Join is { InLevel: true };
     public static bool InLevel => JoinerInLevel || Mod.Host is { InLevel: true };
     public static bool BlockSpawn => JoinerInLevel && !Mod.Join!.AllowLocalSpawn;
@@ -132,6 +133,32 @@ internal static class SelfMadePlantPatch
         GameBridge.InternalKill = true;
         try { __result.Die(Plant.DieReason.Default); }
         finally { GameBridge.InternalKill = false; }
+    }
+}
+
+// ---- status effects (freeze, slow, butter, poison...): one dispatch point each for zombies and plants ----
+
+[HarmonyPatch(typeof(EffectManager), nameof(EffectManager.SetEffect), typeof(Zombie), typeof(EffectType), typeof(float), typeof(float))]
+internal static class ZombieEffectPatch
+{
+    static bool Prefix() => !Party.BlockEffect; // a joiner's own snow pea hit doesn't slow it: the host's does
+    static void Postfix(Zombie zombie, EffectType effectType, float duration, float value) => Mod.OnHostEffect(zombie, (int)effectType, true, duration, value);
+}
+
+[HarmonyPatch(typeof(EffectManager), nameof(EffectManager.SetEffect), typeof(Plant), typeof(EffectType), typeof(float), typeof(float))]
+internal static class PlantEffectPatch
+{
+    static bool Prefix() => !Party.BlockEffect;
+    static void Postfix(Plant plant, EffectType effectType, float duration, float value) => Mod.OnHostEffect(plant, (int)effectType, true, duration, value);
+}
+
+[HarmonyPatch(typeof(Entity), nameof(Entity.RemoveBuff), typeof(EffectType))]
+internal static class RemoveEffectPatch
+{
+    static bool Prefix() => !Party.BlockEffect;
+    static void Postfix(Entity __instance, EffectType effectType, bool __result)
+    {
+        if (__result) Mod.OnHostEffect(__instance, (int)effectType, false, 0, 0);
     }
 }
 

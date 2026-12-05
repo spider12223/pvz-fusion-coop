@@ -51,6 +51,7 @@ public sealed class LoopbackHarness
         game.SpawnGate = () => s.AllowLocalSpawn;
         game.DeathGate = () => s.AllowLocalDeath;
         game.ActionGate = () => s.AllowLocalAction;
+        game.EffectGate = () => s.AllowLocalEffect;
         var notes = new List<string>();
         s.Notice += notes.Add;
         JoinGames.Add(game);

@@ -51,6 +51,39 @@ internal sealed class GameBridge : IGameBridge
         a.Play(anim.StateHash, 0, anim.NormalizedTime);
     }
 
+    /// <summary>Joiner: the host's status effect, through the game's own effect code (speed, tint and overlays follow).</summary>
+    public void ApplyEffect(int handle, int effectType, bool added, float duration, float value) => Safe(nameof(ApplyEffect), () =>
+    {
+        var type = (EffectType)effectType;
+        if (_zombies.TryGetValue(handle, out var z) && z != null)
+        {
+            if (added) EffectManager.SetEffect(z, type, duration, value); else z.RemoveBuff(type);
+        }
+        else if (_plants.TryGetValue(handle, out var p) && p != null)
+        {
+            if (added) EffectManager.SetEffect(p, type, duration, value); else p.RemoveBuff(type);
+        }
+        return 0;
+    }, 0);
+
+    public bool TryReadPlantState(int handle, out int level, out int shield)
+    {
+        level = shield = 0;
+        if (!_plants.TryGetValue(handle, out var p) || p == null) return false;
+        level = p.theLevel;
+        shield = p.theShieldHealth;
+        return true;
+    }
+
+    /// <summary>Joiner: the host's star level through the game's own (free) upgrade, so the star-up shows; and its shield.</summary>
+    public void ApplyPlantState(int handle, int level, int shield)
+    {
+        if (!_plants.TryGetValue(handle, out var p) || p == null) return;
+        if (level > p.theLevel) Safe("upgrade", () => p.Upgrade(level, true, false), false);
+        if (p.theLevel != level) p.theLevel = level;
+        if (p.theShieldHealth != shield) p.theShieldHealth = shield;
+    }
+
     /// <summary>Joiner: start this lane's mower because the host's started (its own contact never starts it).</summary>
     public bool StartMower(int row) => Safe(nameof(StartMower), () =>
     {

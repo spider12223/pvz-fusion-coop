@@ -69,4 +69,9 @@ public readonly record struct ArmorEntry(ushort NetId, int First, int Second);
 public readonly record struct ArmorUpdate(uint Seq, ArmorEntry[] Entries) : IMessage { public MessageType Type => MessageType.ArmorUpdate; }
 /// <summary>The host's lawn mower in this lane started; joiners start theirs (they never start one by contact themselves).</summary>
 public readonly record struct MowerStarted(uint Seq, byte Row) : IMessage { public MessageType Type => MessageType.MowerStarted; }
+/// <summary>A status effect (freeze, slow, butter, poison...) was added to or removed from the host's plant or zombie.</summary>
+public readonly record struct EffectChanged(uint Seq, ushort NetId, byte EffectType, bool Added, float Duration, float Value) : IMessage { public MessageType Type => MessageType.EffectChanged; }
+/// <summary>A plant's star level and shield health on the host.</summary>
+public readonly record struct PlantStateEntry(ushort NetId, int Level, int Shield);
+public readonly record struct PlantStateUpdate(uint Seq, PlantStateEntry[] Entries) : IMessage { public MessageType Type => MessageType.PlantStateUpdate; }
 public readonly record struct PlantSpawned(uint Seq, ushort NetId, int PlantType, byte Col, byte Row) : IMessage { public MessageType Type => MessageType.PlantSpawned; }

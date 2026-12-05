@@ -24,6 +24,31 @@ public sealed class FakeGameBridge : IGameBridge
     /// <summary>Zombie armor: (first: helmet/cone/bucket, second: door/newspaper).</summary>
     public readonly Dictionary<int, (int first, int second)> Armor = new();
     public readonly List<(int handle, int first, int second)> ArmorApplied = new();
+    /// <summary>Plant star level and shield health.</summary>
+    public readonly Dictionary<int, (int level, int shield)> PlantStates = new();
+    public bool TryReadPlantState(int handle, out int level, out int shield)
+    {
+        (level, shield) = PlantStates.TryGetValue(handle, out var s) ? s : (0, 0);
+        return _ents.TryGetValue(handle, out var e) && e.Kind == EntityKind.Plant;
+    }
+    public void ApplyPlantState(int handle, int level, int shield) => PlantStates[handle] = (level, shield);
+
+    /// <summary>Effects on each entity: type -> (duration, value).</summary>
+    public readonly Dictionary<int, Dictionary<int, (float duration, float value)>> Effects = new();
+    /// <summary>When set and false, the game's own effects (a snow pea hit) are blocked.</summary>
+    public Func<bool>? EffectGate;
+    public bool TryLocalEffect(int handle, int type, float duration)
+    {
+        if (EffectGate != null && !EffectGate()) return false;
+        ApplyEffect(handle, type, true, duration, 1f);
+        return true;
+    }
+    public void ApplyEffect(int handle, int effectType, bool added, float duration, float value)
+    {
+        if (!Effects.TryGetValue(handle, out var fx)) Effects[handle] = fx = new();
+        if (added) fx[effectType] = (duration, value); else fx.Remove(effectType);
+    }
+
     /// <summary>Lanes whose lawn mower has started.</summary>
     public readonly List<int> MowersStarted = new();
     public bool StartMower(int row) { if (MowersStarted.Contains(row)) return false; MowersStarted.Add(row); return true; }

@@ -381,6 +381,36 @@ public class SessionTests
     }
 
     [Fact]
+    public void Host_effects_are_added_and_removed_on_every_joiner()
+    {
+        var h = InLevel();
+        int z = h.HostGame.SpawnZombie(3, 1, 8);
+        h.Run(0.2);
+        h.Host.OnEffect(z, effectType: 2, added: true, duration: 4.5f, value: 1f);   // frozen on the host
+        h.Run(0.1);
+        foreach (var g in h.JoinGames)
+        {
+            int copy = g.Entities.Single(e => e.Value.Kind == EntityKind.Zombie).Key;
+            Assert.Equal((4.5f, 1f), g.Effects[copy][2]);
+            Assert.False(g.TryLocalEffect(copy, 0, 3f));   // a joiner's own snow pea hit can't slow it
+        }
+        h.Host.OnEffect(z, 2, added: false, 0, 0);                                    // thawed on the host
+        h.Run(0.1);
+        Assert.All(h.JoinGames, g => Assert.False(g.Effects[g.Entities.Single(e => e.Value.Kind == EntityKind.Zombie).Key].ContainsKey(2)));
+    }
+
+    [Fact]
+    public void Plant_star_level_and_shield_follow_the_host()
+    {
+        var h = InLevel();
+        int pea = h.HostGame.Place(1, 2, 2);
+        h.Run(0.2);
+        h.HostGame.PlantStates[pea] = (2, 300);    // the host upgraded it to 2 stars; it has a 300 shield
+        h.Run(0.2);
+        Assert.All(h.JoinGames, g => Assert.Equal((2, 300), g.PlantStates[g.CellHandle(2, 2)]));
+    }
+
+    [Fact]
     public void Smoother_reports_how_fast_it_moves_things()
     {
         var g = new FakeGameBridge();
