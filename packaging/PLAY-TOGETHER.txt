@@ -14,7 +14,9 @@ SETUP (each player, once)
    Press Install. It downloads about 1.2 GB from GitHub and checks every file.
 3. Install Radmin VPN (radmin-vpn.com) and join the same Radmin network as your friends.
 4. Start the game with the "PvZ Fusion Co-op" desktop shortcut (or Play in the installer).
-   The very first start takes a few minutes while MelonLoader prepares the game: leave it open.
+   The first start takes a minute or two: leave it open. The first time you reach the main menu, the game also
+   prepares its plant graphics in the background for about a minute (it may feel a bit slower meanwhile);
+   every start after that is faster.
 5. The host: if Windows Firewall asks about PlantsVsZombiesRH, tick both boxes (private and public) and allow it.
 
 UPDATING

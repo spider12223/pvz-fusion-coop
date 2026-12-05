@@ -20,7 +20,7 @@ namespace CommunityCompat;
 /// (2) English for community plant mods. They register their names, almanac text and buff text through CustomizeLib or MengxiLib;
 /// this swaps each Chinese string for its English from UserData\community-english.json, and lists the ones it has none for in
 /// UserData\community-english-missing.txt. Only display text is touched: names the mods use to find things in their asset bundles
-/// never pass through these methods.
+/// never pass through these methods. (3) Faster starts: asset bundles converted once to a form Unity reads from disk (BundleCache).
 /// </summary>
 public sealed class Mod : MelonMod
 {
@@ -42,6 +42,7 @@ public sealed class Mod : MelonMod
     {
         HarmonyInstance.Patch(AccessTools.Method(typeof(PatchClassProcessor), nameof(PatchClassProcessor.Patch)),
             finalizer: new HarmonyMethod(typeof(Mod).GetMethod(nameof(SkipMissingTarget), BindingFlags.Static | BindingFlags.NonPublic)));
+        BundleCache.Install(HarmonyInstance, Libraries);
         string file = Path.Combine(MelonEnvironment.UserDataDirectory, "community-english.json");
         if (File.Exists(file))
             _english = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file)) ?? new();
@@ -123,6 +124,7 @@ public sealed class Mod : MelonMod
 
     public override void OnUpdate()
     {
+        BundleCache.Tick();
         if (!_dirty || UnityEngine.Time.frameCount % 300 != 0) return;
         _dirty = false;
         string[] lines;

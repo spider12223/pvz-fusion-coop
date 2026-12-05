@@ -54,6 +54,15 @@ skips patches whose 4.2 target no longer exists, and contains errors from a few 
 The pack also turns off .NET tiered compilation in MelonLoader's runtime config: with this many Harmony patches the
 runtime otherwise crashes at random during load or on the main menu.
 
+### Start-up time
+
+- Releases ship MelonLoader's generated interop assemblies (`interop-assemblies.zip`), so a player's first start skips the
+  download-and-generate step (about a minute).
+- The mods' asset bundles (PvZ Fusion+ and the community plants) are LZMA-compressed, and Unity unpacks each one whole into
+  memory, about 4.7 GB in all. After the first start reaches the main menu, CommunityCompat converts them in the background
+  (about a minute, once) to LZ4 files in `UserData\BundleCache` (about 1.2 GB) and loads those from then on, so Unity reads
+  only the assets in use. With every mod installed, a start went from 86 s to 54 s and from 3.0 GB to 2.0 GB of memory in use.
+
 Known issue: in a stress test that cycles all 332 custom plants through one level at 3x speed, the game can still crash
 after several minutes.
 
