@@ -99,6 +99,20 @@ public class SnapshotTests
     }
 
     [Fact]
+    public void Large_zombie_health_survives_the_trip()
+    {
+        int z = Zombie(5);
+        _g.ApplyCorrection(z, 5, 0, 7_000_000_000L);
+        var s = _w.Next(0, _g, _ids)!.Value;
+        Assert.Equal(7_000_000_000L, s.Changed.Single().Hp);
+        var sm = new Smoother();
+        int other = _g.SpawnZombie(1, 0, 5);
+        sm.Target(other, 5, 0, s.Changed[0].Hp);
+        sm.Tick(0.016f, _g);
+        Assert.Equal(7_000_000_000L, _g.Entities[other].Hp);
+    }
+
+    [Fact]
     public void Smoother_lerps_small_error_over_0_2s()
     {
         var sm = new Smoother();

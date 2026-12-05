@@ -30,9 +30,11 @@ public interface IGameBridge
     /// <summary>Joiner: create a zombie because the host said so.</summary>
     int SpawnZombie(int zombieType, int row, float x);
     int SpawnSun(float x, float y, int value);
+    /// <summary>Joiner: create exactly this plant type (no fusion, no sun) because the host's game made it. -1 if it can't.</summary>
+    int SpawnPlant(int plantType, int col, int row);
     void Kill(EntityKind kind, int handle);
-    void ReadEntities(List<(int handle, EntityKind kind, float x, float y, int hp)> into);
-    void ApplyCorrection(int handle, float x, float y, int hp);
+    void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into);
+    void ApplyCorrection(int handle, float x, float y, long hp);
     IEnumerable<(int col, int row, int plantType)> PlantGrid();
     int ZombieCount { get; }
     /// <summary>Plant: (plantType, col, row). Zombie: (zombieType, -1, row). Sun: (value, -1, -1). Unknown: (-1, -1, -1).</summary>

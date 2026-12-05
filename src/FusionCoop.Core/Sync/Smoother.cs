@@ -11,19 +11,19 @@ public sealed class Smoother
 {
     public const float Duration = 0.2f, SnapDistance = 0.5f;
 
-    public const int KeepHp = int.MinValue;
+    public const long KeepHp = long.MinValue;
 
-    sealed class Fix { public float TargetX, TargetY, OffX, OffY, Left; public int Hp = KeepHp; public bool Measured; }
+    sealed class Fix { public float TargetX, TargetY, OffX, OffY, Left; public long Hp = KeepHp; public bool Measured; }
 
     readonly Dictionary<int, Fix> _fixes = new();
-    readonly Dictionary<int, (float x, float y, int hp)> _now = new();
-    readonly List<(int handle, EntityKind kind, float x, float y, int hp)> _read = new();
+    readonly Dictionary<int, (float x, float y, long hp)> _now = new();
+    readonly List<(int handle, EntityKind kind, float x, float y, long hp)> _read = new();
     readonly List<int> _done = new();
 
     public int Pending => _fixes.Count;
 
     /// <summary>Eases toward (x, y). A given <paramref name="hp"/> is applied right away.</summary>
-    public void Target(int handle, float x, float y, int hp = KeepHp)
+    public void Target(int handle, float x, float y, long hp = KeepHp)
     {
         if (!_fixes.TryGetValue(handle, out var f)) _fixes[handle] = f = new Fix();
         f.TargetX = x; f.TargetY = y; f.Hp = hp; f.Measured = false;

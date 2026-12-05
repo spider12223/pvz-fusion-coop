@@ -14,9 +14,9 @@ public sealed class SnapshotWriter
     /// <summary>Position changes smaller than this many quanta (~0.008 world units) are not worth sending.</summary>
     const int DeadBand = 8;
 
-    struct Sent { public ushort X, Y; public int Hp; public int Gen; }
+    struct Sent { public ushort X, Y; public long Hp; public int Gen; }
 
-    readonly List<(int handle, EntityKind kind, float x, float y, int hp)> _read = new();
+    readonly List<(int handle, EntityKind kind, float x, float y, long hp)> _read = new();
     readonly Dictionary<ushort, Sent> _sent = new();
     readonly List<EntityState> _changed = new();
     readonly List<ushort> _stale = new();

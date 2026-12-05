@@ -10,7 +10,7 @@ public struct EntityState
     public ushort NetId;
     public EntityKind Kind;
     public ushort X, Y;
-    public int Hp;
+    public long Hp; // zombie body health is a long in Fusion
 }
 
 /// <summary>Action kinds carried by <see cref="Applied.Kind"/>.</summary>
@@ -20,8 +20,8 @@ public static class ActionKind
 }
 
 public readonly record struct LobbyPlayer(byte Id, string Name, byte Color, bool Ready);
-public readonly record struct PlantCell(ushort NetId, int PlantType, byte Col, byte Row, int Hp);
-public readonly record struct ZombieCell(ushort NetId, int ZombieType, byte Row, ushort X, int Hp);
+public readonly record struct PlantCell(ushort NetId, int PlantType, byte Col, byte Row, long Hp);
+public readonly record struct ZombieCell(ushort NetId, int ZombieType, byte Row, ushort X, long Hp);
 
 public readonly record struct Hello(ushort Protocol, string ModHash, string GameVersion, string Name, string Password) : IMessage { public MessageType Type => MessageType.Hello; }
 public readonly record struct Welcome(byte PlayerId, byte Color) : IMessage { public MessageType Type => MessageType.Welcome; }
@@ -49,3 +49,5 @@ public readonly record struct Resync(uint Seq, int Sun, PlantCell[] Plants, Zomb
 public readonly record struct Cursor(byte PlayerId, ushort X, ushort Y) : IMessage { public MessageType Type => MessageType.Cursor; }
 public readonly record struct Leave(byte PlayerId) : IMessage { public MessageType Type => MessageType.Leave; }
 public readonly record struct HostPlants(int[] PlantIds) : IMessage { public MessageType Type => MessageType.HostPlants; }
+/// <summary>A plant appeared in the host's game (any cause: a player, a fusion, a Sun-shroom growing up). Joiners create exactly this.</summary>
+public readonly record struct PlantSpawned(uint Seq, ushort NetId, int PlantType, byte Col, byte Row) : IMessage { public MessageType Type => MessageType.PlantSpawned; }

@@ -34,9 +34,10 @@ internal sealed class GameBridge : IGameBridge
     public int CollectSun(int handle) => throw Todo();
     public int SpawnZombie(int zombieType, int row, float x) => throw Todo();
     public int SpawnSun(float x, float y, int value) => throw Todo();
+    public int SpawnPlant(int plantType, int col, int row) => throw Todo();
     public void Kill(EntityKind kind, int handle) => throw Todo();
-    public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, int hp)> into) => throw Todo();
-    public void ApplyCorrection(int handle, float x, float y, int hp) => throw Todo();
+    public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into) => throw Todo();
+    public void ApplyCorrection(int handle, float x, float y, long hp) => throw Todo();
     public IEnumerable<(int col, int row, int plantType)> PlantGrid() => throw Todo();
     public int ZombieCount => throw Todo();
     public (int type, int col, int row) Describe(int handle) => throw Todo();

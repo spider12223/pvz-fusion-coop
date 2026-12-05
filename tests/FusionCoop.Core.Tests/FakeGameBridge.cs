@@ -28,7 +28,7 @@ public sealed class FakeGameBridge : IGameBridge
     readonly Dictionary<int, Ent> _ents = new();
     int _nextHandle = 1;
 
-    public sealed class Ent { public EntityKind Kind; public float X, Y; public int Hp; public int Type; public int Col = -1, Row = -1; public int Value; }
+    public sealed class Ent { public EntityKind Kind; public float X, Y; public long Hp; public int Type; public int Col = -1, Row = -1; public int Value; }
 
     public FakeGameBridge()
     {
@@ -55,6 +55,17 @@ public sealed class FakeGameBridge : IGameBridge
         int h = _nextHandle++;
         _ents[h] = new Ent { Kind = EntityKind.Plant, Type = type, Col = col, Row = row, X = col, Y = row, Hp = 300 };
         _cell[col, row] = type;
+        _cellHandle[col, row] = h;
+        return h;
+    }
+
+    public int SpawnPlant(int plantType, int col, int row)
+    {
+        if (SpawnGate != null && !SpawnGate()) return -1;
+        if (!InGrid(col, row) || _cell[col, row] >= 0) return -1;
+        int h = _nextHandle++;
+        _ents[h] = new Ent { Kind = EntityKind.Plant, Type = plantType, Col = col, Row = row, X = col, Y = row, Hp = 300 };
+        _cell[col, row] = plantType;
         _cellHandle[col, row] = h;
         return h;
     }
@@ -98,13 +109,13 @@ public sealed class FakeGameBridge : IGameBridge
         _ents.Remove(handle);
     }
 
-    public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, int hp)> into)
+    public void ReadEntities(List<(int handle, EntityKind kind, float x, float y, long hp)> into)
     {
         into.Clear();
         foreach (var (h, e) in _ents) into.Add((h, e.Kind, e.X, e.Y, e.Hp));
     }
 
-    public void ApplyCorrection(int handle, float x, float y, int hp)
+    public void ApplyCorrection(int handle, float x, float y, long hp)
     {
         if (!_ents.TryGetValue(handle, out var e)) return;
         e.X = x; e.Y = y; e.Hp = hp;

@@ -8,7 +8,7 @@ public class CodecTests
 {
     static readonly string Long3Byte = new('玩', 200); // 3 UTF-8 bytes per char, longer than any cap
 
-    static EntityState Ent(ushort id) => new() { NetId = id, Kind = EntityKind.Zombie, X = 40000, Y = 1234, Hp = -5 };
+    static EntityState Ent(ushort id) => new() { NetId = id, Kind = EntityKind.Zombie, X = 40000, Y = 1234, Hp = 5_000_000_000L };
 
     // One ordinary sample per message type.
     public static IEnumerable<object[]> Samples() => new IMessage[]
@@ -34,10 +34,11 @@ public class CodecTests
         new Snapshot(16, new[] { Ent(1), Ent(2) }),
         new Fingerprint(17, 0xDEADBEEFCAFEF00DUL),
         new ResyncReq(9),
-        new Resync(18, 50, new[] { new PlantCell(1, 7, 2, 3, 300) }, new[] { new ZombieCell(2, 4, 1, 30000, 270) }),
+        new Resync(18, 50, new[] { new PlantCell(1, 7, 2, 3, 300) }, new[] { new ZombieCell(2, 4, 1, 30000, 9_000_000_000L) }),
         new Cursor(3, 1000, 2000),
         new Leave(4),
         new HostPlants(new[] { 0, 1, 2, 1042 }),
+        new PlantSpawned(19, 503, 1042, 4, 2),
     }.Select(m => new object[] { m });
 
     // The largest legal sample per message type.
@@ -65,11 +66,12 @@ public class CodecTests
         new Fingerprint(uint.MaxValue, ulong.MaxValue),
         new ResyncReq(uint.MaxValue),
         new Resync(uint.MaxValue, int.MaxValue,
-            Enumerable.Range(0, Codec.MaxResyncPlants).Select(i => new PlantCell((ushort)i, int.MaxValue, 255, 255, int.MaxValue)).ToArray(),
-            Enumerable.Range(0, Codec.MaxResyncZombies).Select(i => new ZombieCell((ushort)i, int.MaxValue, 255, ushort.MaxValue, int.MaxValue)).ToArray()),
+            Enumerable.Range(0, Codec.MaxResyncPlants).Select(i => new PlantCell((ushort)i, int.MaxValue, 255, 255, long.MaxValue)).ToArray(),
+            Enumerable.Range(0, Codec.MaxResyncZombies).Select(i => new ZombieCell((ushort)i, int.MaxValue, 255, ushort.MaxValue, long.MaxValue)).ToArray()),
         new Cursor(255, ushort.MaxValue, ushort.MaxValue),
         new Leave(255),
         new HostPlants(Enumerable.Range(0, Codec.MaxHostPlants).ToArray()),
+        new PlantSpawned(uint.MaxValue, ushort.MaxValue, int.MaxValue, 255, 255),
     }.Select(m => new object[] { m });
 
     [Fact]

@@ -159,11 +159,36 @@ public class SessionTests
     }
 
     [Fact]
-    public void Rejected_preview_is_removed_and_sun_refunded()
+    public void Plants_made_by_the_hosts_game_appear_for_everyone()
+    {
+        var h = InLevel();
+        h.HostGame.Place(7, 4, 1);                 // e.g. a Sun-shroom growing up, or the host's own click
+        h.Run(0.2);
+        Assert.All(h.JoinGames, g => Assert.Equal(7, g.CellType(4, 1)));
+        Assert.True(h.AllMatch());
+        Assert.Equal(-1, h.JoinGames[0].SpawnPlant(7, 6, 1)); // a joiner's game can't make plants by itself
+    }
+
+    [Fact]
+    public void Fusion_result_comes_from_the_host()
+    {
+        var h = InLevel();
+        h.HostGame.Fusions[(1, 2)] = 12;
+        foreach (var g in h.JoinGames) g.Fusions[(1, 2)] = 99; // a random fusion would roll differently on each PC
+        h.Host.OnLocalPlace(1, 0, 0);
+        h.Run(0.2);
+        h.Joiners[0].OnLocalPlace(2, 0, 0);
+        h.Run(0.3);
+        Assert.All(h.JoinGames, g => Assert.Equal(12, g.CellType(0, 0)));
+        Assert.True(h.AllMatch());
+    }
+
+    [Fact]
+    public void Refused_request_changes_nothing()
     {
         var h = InLevel(delayMs: 100);
         h.Host.OnLocalPlace(1, 2, 2);            // host takes the cell first
-        h.Joiners[0].OnLocalPlace(1, 2, 2);      // joiner's preview on the same cell (host's plant not seen yet)
+        h.Joiners[0].OnLocalPlace(1, 2, 2);      // the joiner asks for the same cell before seeing the host's plant
         h.Run(0.5);
         Assert.True(h.AllMatch());
         Assert.Equal(900, h.JoinGames[0].Sun);

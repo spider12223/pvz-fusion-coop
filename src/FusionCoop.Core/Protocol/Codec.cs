@@ -9,7 +9,7 @@ public static class Codec
     public const int MaxFrame = 16384;
     public const int MaxPlayers = 6;
     public const int MaxWaveBlob = 8192;
-    public const int MaxSnapshotEntities = 1400;
+    public const int MaxSnapshotEntities = 1000;
     public const int MaxResyncPlants = 200;
     public const int MaxResyncZombies = 500;
     public const int MaxHostPlants = 2000;
@@ -18,9 +18,9 @@ public static class Codec
     const int HashChars = 16, VersionChars = 16, NameChars = 16, PasswordChars = 32, ReasonChars = 255;
     const int MaxStrBytes = 255; // u8 length prefix
     static int Str(int chars) => 1 + Math.Min(chars * 3, MaxStrBytes);
-    const int EntitySize = 2 + 1 + 2 + 2 + 4;
-    const int PlantCellSize = 2 + 4 + 1 + 1 + 4;
-    const int ZombieCellSize = 2 + 4 + 1 + 2 + 4;
+    const int EntitySize = 2 + 1 + 2 + 2 + 8;
+    const int PlantCellSize = 2 + 4 + 1 + 1 + 8;
+    const int ZombieCellSize = 2 + 4 + 1 + 2 + 8;
 
     public static int MaxSize(MessageType t) => 1 + t switch
     {
@@ -48,6 +48,7 @@ public static class Codec
         MessageType.Cursor => 1 + 2 + 2,
         MessageType.Leave => 1,
         MessageType.HostPlants => 2 + MaxHostPlants * 4,
+        MessageType.PlantSpawned => 4 + 2 + 4 + 1 + 1,
         _ => throw new ArgumentOutOfRangeException(nameof(t)),
     };
 
@@ -79,16 +80,16 @@ public static class Codec
             case LevelEnd x: w.U32(x.Seq); w.Bool(x.Won); break;
             case Snapshot x:
                 w.U32(x.Seq); w.U16((ushort)Cap(x.Changed.Length, MaxSnapshotEntities));
-                foreach (var e in x.Changed) { w.U16(e.NetId); w.U8((byte)e.Kind); w.U16(e.X); w.U16(e.Y); w.I32(e.Hp); }
+                foreach (var e in x.Changed) { w.U16(e.NetId); w.U8((byte)e.Kind); w.U16(e.X); w.U16(e.Y); w.I64(e.Hp); }
                 break;
             case Fingerprint x: w.U32(x.Seq); w.U64(x.Hash); break;
             case ResyncReq x: w.U32(x.LastSeq); break;
             case Resync x:
                 w.U32(x.Seq); w.I32(x.Sun);
                 w.U16((ushort)Cap(x.Plants.Length, MaxResyncPlants));
-                foreach (var p in x.Plants) { w.U16(p.NetId); w.I32(p.PlantType); w.U8(p.Col); w.U8(p.Row); w.I32(p.Hp); }
+                foreach (var p in x.Plants) { w.U16(p.NetId); w.I32(p.PlantType); w.U8(p.Col); w.U8(p.Row); w.I64(p.Hp); }
                 w.U16((ushort)Cap(x.Zombies.Length, MaxResyncZombies));
-                foreach (var z in x.Zombies) { w.U16(z.NetId); w.I32(z.ZombieType); w.U8(z.Row); w.U16(z.X); w.I32(z.Hp); }
+                foreach (var z in x.Zombies) { w.U16(z.NetId); w.I32(z.ZombieType); w.U8(z.Row); w.U16(z.X); w.I64(z.Hp); }
                 break;
             case Cursor x: w.U8(x.PlayerId); w.U16(x.X); w.U16(x.Y); break;
             case Leave x: w.U8(x.PlayerId); break;
@@ -96,6 +97,7 @@ public static class Codec
                 w.U16((ushort)Cap(x.PlantIds.Length, MaxHostPlants));
                 foreach (var id in x.PlantIds) w.I32(id);
                 break;
+            case PlantSpawned x: w.U32(x.Seq); w.U16(x.NetId); w.I32(x.PlantType); w.U8(x.Col); w.U8(x.Row); break;
             default: throw new ArgumentException($"Unknown message {m.GetType().Name}", nameof(m));
         }
         return w.Pos;
@@ -126,15 +128,16 @@ public static class Codec
             MessageType.SunDropped => new SunDropped(r.U32(), r.U16(), r.U16(), r.U16(), r.I32()),
             MessageType.LevelEnd => new LevelEnd(r.U32(), r.Bool()),
             MessageType.Snapshot => new Snapshot(r.U32(), r.Array(r.U16(), MaxSnapshotEntities,
-                (ref Reader q) => new EntityState { NetId = q.U16(), Kind = (EntityKind)q.U8(), X = q.U16(), Y = q.U16(), Hp = q.I32() })),
+                (ref Reader q) => new EntityState { NetId = q.U16(), Kind = (EntityKind)q.U8(), X = q.U16(), Y = q.U16(), Hp = q.I64() })),
             MessageType.Fingerprint => new Fingerprint(r.U32(), r.U64()),
             MessageType.ResyncReq => new ResyncReq(r.U32()),
             MessageType.Resync => new Resync(r.U32(), r.I32(),
-                r.Array(r.U16(), MaxResyncPlants, (ref Reader q) => new PlantCell(q.U16(), q.I32(), q.U8(), q.U8(), q.I32())),
-                r.Array(r.U16(), MaxResyncZombies, (ref Reader q) => new ZombieCell(q.U16(), q.I32(), q.U8(), q.U16(), q.I32()))),
+                r.Array(r.U16(), MaxResyncPlants, (ref Reader q) => new PlantCell(q.U16(), q.I32(), q.U8(), q.U8(), q.I64())),
+                r.Array(r.U16(), MaxResyncZombies, (ref Reader q) => new ZombieCell(q.U16(), q.I32(), q.U8(), q.U16(), q.I64()))),
             MessageType.Cursor => new Cursor(r.U8(), r.U16(), r.U16()),
             MessageType.Leave => new Leave(r.U8()),
             MessageType.HostPlants => new HostPlants(r.Array(r.U16(), MaxHostPlants, (ref Reader q) => q.I32())),
+            MessageType.PlantSpawned => new PlantSpawned(r.U32(), r.U16(), r.I32(), r.U8(), r.U8()),
             _ => throw new FormatException($"Unknown message type {(byte)type}"),
         };
         if (r.Pos != src.Length) throw new FormatException($"{type}: {src.Length - r.Pos} trailing bytes");
@@ -172,6 +175,7 @@ public static class Codec
         public void U32(uint v) => BinaryPrimitives.WriteUInt32LittleEndian(Take(4), v);
         public void I32(int v) => BinaryPrimitives.WriteInt32LittleEndian(Take(4), v);
         public void U64(ulong v) => BinaryPrimitives.WriteUInt64LittleEndian(Take(8), v);
+        public void I64(long v) => BinaryPrimitives.WriteInt64LittleEndian(Take(8), v);
         public void F32(float v) => BinaryPrimitives.WriteSingleLittleEndian(Take(4), v);
         public void Raw(ReadOnlySpan<byte> v) => v.CopyTo(Take(v.Length));
         public void Str(string s, int maxChars)
@@ -201,6 +205,7 @@ public static class Codec
         public uint U32() => BinaryPrimitives.ReadUInt32LittleEndian(Take(4));
         public int I32() => BinaryPrimitives.ReadInt32LittleEndian(Take(4));
         public ulong U64() => BinaryPrimitives.ReadUInt64LittleEndian(Take(8));
+        public long I64() => BinaryPrimitives.ReadInt64LittleEndian(Take(8));
         public float F32() => BinaryPrimitives.ReadSingleLittleEndian(Take(4));
         public byte[] Raw(int n, int max) => n <= max ? Take(n).ToArray() : throw new FormatException($"Blob too large: {n}");
         public string Str(int maxChars) => Cut(Encoding.UTF8.GetString(Take(U8())), maxChars);

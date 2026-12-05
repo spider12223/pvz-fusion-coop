@@ -23,7 +23,7 @@ public sealed class HostSession
     readonly SnapshotWriter _snaps = new();
     readonly Dictionary<byte, byte> _connToPlayer = new();
     readonly Dictionary<ushort, (EntityKind kind, int gen)> _alive = new();
-    readonly List<(int handle, EntityKind kind, float x, float y, int hp)> _read = new();
+    readonly List<(int handle, EntityKind kind, float x, float y, long hp)> _read = new();
     readonly List<ushort> _gone = new();
     int _gen, _lastSun = int.MinValue;
     double _lastFingerprint;
@@ -201,16 +201,16 @@ public sealed class HostSession
         else if (requester is { } c) _net.Send(c, result);
     }
 
-    /// <summary>Finds new zombies and suns (announces them) and vanished entities (announces deaths).</summary>
+    /// <summary>
+    /// Announces what changed on the host's lawn since last tick: deaths first (so a fusion's parents are gone
+    /// before its result arrives), then every new plant, zombie and sun.
+    /// </summary>
     void DiffLawn()
     {
         _g.ReadEntities(_read);
         _gen++;
-        foreach (var (handle, kind, x, y, _) in _read)
-        {
-            if (_ids.TryNetId(handle, out var id)) { _alive[id] = (kind, _gen); continue; }
-            Register(handle, kind, broadcast: true, x, y);
-        }
+        foreach (var (handle, kind, _, _, _) in _read)
+            if (_ids.TryNetId(handle, out var id) && _alive.ContainsKey(id)) _alive[id] = (kind, _gen);
         _gone.Clear();
         foreach (var (id, v) in _alive) if (v.gen != _gen) _gone.Add(id);
         foreach (var id in _gone)
@@ -220,6 +220,8 @@ public sealed class HostSession
             _ids.Forget(id);
             _net.Broadcast(new Died(_arbiter.NextSeq(), (byte)kind, id));
         }
+        foreach (var (handle, kind, x, y, _) in _read)
+            if (!_ids.TryNetId(handle, out var id) || !_alive.ContainsKey(id)) Register(handle, kind, broadcast: true, x, y);
     }
 
     ushort Register(int handle, EntityKind kind, bool broadcast, float x = 0, float y = 0)
@@ -237,9 +239,7 @@ public sealed class HostSession
                 _net.Broadcast(new SunDropped(_arbiter.NextSeq(), id, Quant.Pack(x), Quant.Pack(y), d.type));
                 break;
             default:
-                // A plant the game made by itself (not a player action). Joiners' games normally make it too;
-                // if not, the fingerprint catches it and a resync fixes it.
-                Log?.Invoke($"plant {d.type} appeared at {d.col},{d.row} without a player action");
+                _net.Broadcast(new PlantSpawned(_arbiter.NextSeq(), id, d.type, (byte)d.col, (byte)d.row));
                 break;
         }
         return id;
