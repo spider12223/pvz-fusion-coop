@@ -33,6 +33,8 @@ internal static class TestDriver
                 var b = Mod.Bridge;
                 Log.Info($"[test] {role} t={now:F0} plants={Count(b.PlantGrid())} zombies={b.ZombieCount} sun={b.Sun} fp={LawnFingerprint.Of(b):X16} outOfSync={Mod.Join?.OutOfSync} speed={Time.timeScale} wave={Board.Instance?.theWave} hits={GameBridge.Hits} pops={GameBridge.Pops} flash={GameBridge.LastFlash:F2} cursors={(Mod.Host?.Cursors ?? Mod.Join?.Cursors)?.All.Count}");
                 Log.Info($"[test] {role} zombies: {b.DumpZombies()}");
+                var custom = b.PlantGrid().Where(p => p.plantType >= 6000).Select(p => $"{p.plantType}@{p.col},{p.row}");
+                Log.Info($"[test] {role} custom plants: {string.Join(" ", custom)}");
             }
         }
         catch (Exception e) { Log.Error($"[test] {e}"); _step = 99; }
@@ -66,6 +68,12 @@ internal static class TestDriver
                     CreatePlant.Instance.SetPlant(5, 1, PlantType.Garlic, null, default, true, true, null, null);
                     CreatePlant.Instance.SetPlant(5, 3, PlantType.HypnoShroom, null, default, true, true, null, null);
                     Log.Info("[test] host planted a garlic at 5,1 and a hypno-shroom at 5,3");
+                    // PvZ Fusion+ plants (custom ids from CustomizeLib), when that mod is installed
+                    foreach (var (id, row) in new[] { (6018, 0), (6010, 2), (6003, 4) })
+                    {
+                        var p = CreatePlant.Instance.SetPlant(2, row, (PlantType)id, null, default, true, true, null, null);
+                        Log.Info($"[test] host custom plant {id} at 2,{row}: {(p != null ? p.thePlantType.ToString() : "not available")}");
+                    }
                 }
                 _placed++; _at = now + 3; _nextBomb = now + 20; _nextMower = now + 30; break;
             case 4 when _battleAt > 0 && now >= _battleAt + 60 && _resumeAt == 0:
@@ -117,8 +125,10 @@ internal static class TestDriver
             case 0 when j is { InLevel: true }: _at = now + 12; _step = 1; break;
             case 1 when now >= _at && _placed < 5:
                 int col = 2 + j!.PlayerId; // each joiner plants its own column
-                j.OnLocalPlace((int)PlantType.Peashooter, col, _placed);
-                Log.Info($"[test] joiner asked for {col},{_placed}");
+                // the first request is a PvZ Fusion+ plant when that mod is installed (refused otherwise)
+                int card = _placed == 0 && PlantDataManager.GetPlantData((PlantType)6018) != null ? 6018 : (int)PlantType.Peashooter;
+                j.OnLocalPlace(card, col, _placed);
+                Log.Info($"[test] joiner asked for plant {card} at {col},{_placed}");
                 _placed++; _at = now + 4; _nextBomb = now + 25 + 7 * j.PlayerId; break;
             case 1 when _placed >= 5 && now >= _nextBomb && _bombs < 4:
                 int lane = (_bombs + j!.PlayerId) % 5; // a Jalapeno burns a whole lane

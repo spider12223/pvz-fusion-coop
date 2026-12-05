@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plain library named like the translator mod; see Utils.cs. Copied to the game's UserLibs. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>PvZ_Fusion_Translator</AssemblyName>
+    <RootNamespace>PvZ_Fusion_Translator</RootNamespace>
+  </PropertyGroup>
+  <Target Name="CopyToUserLibs" AfterTargets="Build" Condition="Exists('$(GamePath)\UserLibs')">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GamePath)\UserLibs" />
+  </Target>
+</Project>

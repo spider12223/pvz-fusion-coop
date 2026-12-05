@@ -281,6 +281,19 @@ internal static class UnlockPatch
     }
 }
 
+// ---- other mods ----
+
+/// <summary>
+/// CustomizeLib (used by PvZ Fusion+) sets the console's text encoding when it builds its card-picker button. The game
+/// runs with MelonLoader's console hidden (clicking into that console can freeze the game), and then that setter throws
+/// "The handle is invalid", which stops the button from being made. Without a console there is nothing to set.
+/// </summary>
+[HarmonyPatch(typeof(Console), nameof(Console.OutputEncoding), MethodType.Setter)]
+internal static class HiddenConsoleEncodingPatch
+{
+    static Exception? Finalizer(Exception? __exception) => __exception is System.IO.IOException ? null : __exception;
+}
+
 // ---- level flow ----
 
 [HarmonyPatch(typeof(UIMgr), nameof(UIMgr.EnterGame))]
