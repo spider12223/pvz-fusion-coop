@@ -2,15 +2,16 @@ PvZ Fusion 4.2 co-op (FusionCoop)
 =================================
 
 Up to 6 players: one host and up to five friends, over Radmin VPN.
-Includes PvZ Fusion+ (extra plants and fusions). Everyone needs the same version: run the installer
-before playing together and it updates you if anything changed.
+Includes PvZ Fusion+ and a community pack of 228 fan-made plants (all in English).
+Everyone needs the same version: run the installer before playing together and it updates you
+if anything changed.
 
 
 SETUP (each player, once)
 1. Run PvZ-Fusion-Coop-Installer.exe. Windows may warn about an unknown app:
    click "More info", then "Run anyway".
 2. Keep the folder it suggests (C:\Games\PvZ Fusion Coop) or pick another one outside Program Files.
-   Press Install. It downloads about 750 MB from GitHub and checks every file.
+   Press Install. It downloads about 1.2 GB from GitHub and checks every file.
 3. Install Radmin VPN (radmin-vpn.com) and join the same Radmin network as your friends.
 4. Start the game with the "PvZ Fusion Co-op" desktop shortcut (or Play in the installer).
    The very first start takes a few minutes while MelonLoader prepares the game: leave it open.

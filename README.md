@@ -3,13 +3,15 @@
 Online co-op for **Plants vs. Zombies Fusion 4.2** (English): up to 6 players on one lawn over Radmin VPN.
 The host's game runs the battle and every friend's screen follows it, so lawns stay the same.
 
-Comes with **[PvZ Fusion+](https://github.com/Hubtech280/PlantsPlus)** (extra plants and fusions), which works in co-op too.
+Comes with **[PvZ Fusion+](https://github.com/Hubtech280/PlantsPlus)** (extra plants and fusions), which works in co-op too,
+and a **community plant pack**: 228 fan-made plant mods, ported to 4.2 and translated to English
+(911 plant types and 819 fusions in all, against 583 fusions in the plain game).
 
 ## Install (players)
 
 1. Download **`PvZ-Fusion-Coop-Installer.exe`** from the [latest release](../../releases/latest).
 2. Run it. Windows may warn about an unknown app: click *More info*, then *Run anyway*.
-3. Press **Install**. It downloads the game and the mods from their official GitHub releases (about 750 MB)
+3. Press **Install**. It downloads the game and the mods from GitHub releases (about 1.2 GB)
    and checks every file's SHA-256 before using it.
 4. Start the game with the **PvZ Fusion Co-op** desktop shortcut. The first start takes a few minutes.
 
@@ -36,17 +38,33 @@ The host decides everything; friends replay it:
 | MelonLoader 0.7.3 | [LavaGang/MelonLoader](https://github.com/LavaGang/MelonLoader) |
 | CustomizeLib 4.2.0-ml.1 | [Hubtech280/CustomizeLib.Melonloader](https://github.com/Hubtech280/CustomizeLib.Melonloader) (original by Infinite75) |
 | PvZ Fusion+ 1.5.1 | [Hubtech280/PlantsPlus](https://github.com/Hubtech280/PlantsPlus) (by Auro; art by Red Reel, Retrosphere, Aris and Roshade) |
-| FusionCoop, the English stand-in for Fusion+, the installer | this repo |
+| Community plant pack | 228 plant mods by their authors in the PvZ Fusion modding community (from the 4.0.5 "Mods Only" pack), MengxiLib (by Mengxi), ported to MelonLoader 4.2 here |
+| FusionCoop, CommunityCompat, the English stand-in for Fusion+, the installer | this repo |
 
 The installer downloads the first four from their own releases (pinned versions and checksums in
-[packaging/upstream.json](packaging/upstream.json)); this repo only hosts its own files.
+[packaging/upstream.json](packaging/upstream.json)); the rest come from this repo's releases.
+
+### Community plant pack
+
+The plant mods were written for game 4.0.5 on BepInEx. Each was decompiled, rebuilt against MelonLoader,
+CustomizeLib.MelonLoader and a port of MengxiLib, and adjusted for 4.2 where the game changed. Not included:
+mods that need game systems 4.2 removed, obfuscated mods, and mods that need a native patcher.
+`CommunityCompat` (in `src/`) shows their names and almanac text in English (`packaging/community/community-english.json`),
+skips patches whose 4.2 target no longer exists, and contains errors from a few game methods some of these plants break.
+The pack also turns off .NET tiered compilation in MelonLoader's runtime config: with this many Harmony patches the
+runtime otherwise crashes at random during load or on the main menu.
+
+Known issue: in a stress test that cycles all 332 custom plants through one level at 3x speed, the game can still crash
+after several minutes.
 
 ## Build
 
 - `src/FusionCoop.Core`: networking, protocol and sync (no game references), tested by `tests/` (`dotnet test`).
 - `src/FusionCoop`: the MelonLoader mod. Set `GamePath` in `Directory.Build.props` to a 4.2 install with MelonLoader.
 - `src/LanguageShim`: tells Fusion+ to use English on the already-English 4.2 build.
-- `installer/`: the installer (.NET Framework 4.8). `packaging/make-release.ps1 -Version x.y.z` builds a release and its `manifest.json`.
+- `src/CommunityCompat`: support melon for the community plant pack.
+- `installer/`: the installer (.NET Framework 4.8). `packaging/make-release.ps1 -Version x.y.z [-CommunityMods <folder>]`
+  builds a release and its `manifest.json`; with `-CommunityMods` (the ported mod DLLs) it adds `community-pack.zip`.
 
 Not affiliated with EA, PopCap or the PvZ Fusion developers. The Multiplayer sign and cursor look follow FusionMP,
 the co-op mod for 4.0.5.

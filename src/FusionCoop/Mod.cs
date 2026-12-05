@@ -317,9 +317,18 @@ public sealed class Mod : MelonMod
         MultiplayerPanel.Toast(m);
     }
 
+    /// <summary>This build plus the mods installed next to it (name and size): players need the same plants to stay in sync.</summary>
     static string HashOf(string path)
     {
-        try { return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)))[..12].ToLowerInvariant(); }
+        try
+        {
+            var mods = Directory.GetFiles(Path.GetDirectoryName(path)!, "*.dll")
+                .Where(f => !string.Equals(f, path, StringComparison.OrdinalIgnoreCase))
+                .Select(f => $"{Path.GetFileName(f).ToLowerInvariant()}:{new FileInfo(f).Length}")
+                .OrderBy(s => s, StringComparer.Ordinal);
+            var bytes = File.ReadAllBytes(path).Concat(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", mods))).ToArray();
+            return Convert.ToHexString(SHA256.HashData(bytes))[..12].ToLowerInvariant();
+        }
         catch (Exception) { return "unknown"; }
     }
 }
